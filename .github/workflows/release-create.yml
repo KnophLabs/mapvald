@@ -77,8 +77,6 @@ jobs:
 
           - creates the GitHub release and tag \`v${VERSION}\`
           - opens a back-merge PR from \`production\` into \`main\`
-          - when the Jira secrets are configured, creates fix version
-            \`v${VERSION}\` and moves every \`Deploy\` issue in MAP to Done
           EOF
           gh pr create \
             --base production \

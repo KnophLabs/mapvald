@@ -13,7 +13,7 @@ the wiki publisher.
 | `ci-pull-epic.yml`    | PRs to `epic/**`, drafts skipped                                          | Static checks, then component tests     |
 | `ci-pull-labeler.yml` | PR `opened` or `ready_for_review`, drafts skipped                         | Attaches a label from the branch prefix |
 | `release-create.yml`  | manual dispatch                                                           | Bump version, open the release PR       |
-| `release-publish.yml` | push to `production` touching `package.json`, or manual dispatch          | Tag, GitHub release, back-merge, Jira   |
+| `release-publish.yml` | push to `production` touching `package.json`, or manual dispatch          | Tag, GitHub release, back-merge         |
 | `publish-wiki.yml`    | push to `main` touching `wiki/**` or the workflow itself                  | Mirror `wiki/` to the GitHub Wiki       |
 
 ## Branches
@@ -60,11 +60,14 @@ hook will require. See [[Contributing]].
 - **Nothing runs on push.** CI belongs to the pull request, where a red result
   can still stop the change. The only push-triggered workflows are the wiki
   publisher (`main`) and the release publisher (`production`).
-- **Back-merge PRs skip the tiers** and `CI Gate` passes straight away: their
-  commits already passed CI on the way to `production`.
+- **Back-merge PRs run the full pipeline** like any other PR. No branch name
+  earns a CI skip — a name is not proof of where the commits came from.
 - The e2e tier needs **no secrets and no services**: Playwright starts the dev
   server itself, and the app is local-only. It uploads the Playwright HTML report
   as an artifact (kept 7 days) and prints a summary of failed specs.
+- The test tiers run on **`ubuntu-24.04`**, pinned rather than
+  `ubuntu-latest`: `latest` became Ubuntu 26.04, which Playwright 1.60 has no
+  Chromium build for. Move to a newer image once Playwright supports it.
 - Node **24** everywhere, with `node_modules` cached on the lockfile hash and
   Playwright browsers cached on the Playwright version.
 
@@ -99,11 +102,12 @@ them. On a fork, create them under **Issues → Labels** if you want labelling.
    - reads the version from `package.json` (or a dispatch override),
    - skips the tag and release if that tag already exists,
    - creates the tag and the GitHub release on `production`,
-   - opens a **back-merge PR** (`back-merge/vX.Y.Z` → `main`),
-   - **only if the `JIRA_API_TOKEN` secret is set**, creates the `vX.Y.Z` fix
-     version in Jira and moves every issue in the **Deploy** column to **Done**.
-5. Merge the back-merge PR so `main` carries the version bump. It is opened
-   with your token, so you merge it using the admin bypass (see below).
+   - opens a **back-merge PR** (`back-merge/vX.Y.Z` → `main`). If that
+     branch already exists the job **fails** rather than reusing a branch it did
+     not create: check the branch, delete it, and re-run.
+5. Once CI passes, merge the back-merge PR (never auto-merged) so `main` carries
+   the version bump. It is opened with your token, so you merge it using the
+   admin bypass (see below).
 
 ## Branch protection
 
@@ -125,9 +129,6 @@ PR, and nothing merges without the maintainer's approval.
 - **`RELEASE_TOKEN`** — required by both release workflows; a PR opened
   with it (unlike one opened with `GITHUB_TOKEN`) triggers CI. The default
   `GITHUB_TOKEN` cannot push past branch protection.
-- **`JIRA_API_TOKEN`, `JIRA_BASE_URL`, `JIRA_USER_EMAIL`, `JIRA_PROJECT_KEY`** —
-  optional, for Knoph Labs' Jira step. Without `JIRA_API_TOKEN` the step is
-  skipped and the release still completes cleanly.
 
 The PR pipeline and the wiki publisher use only the built-in `GITHUB_TOKEN`.
 
