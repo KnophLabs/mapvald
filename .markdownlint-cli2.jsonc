@@ -1,0 +1,36 @@
+// Markdown linting — deliberately just ONE rule.
+//
+// Prettier already owns markdown formatting and does not enforce MD040, so an
+// unlabelled code fence sails through every check we have. The `wiki/` folder is
+// auto-published to the public GitHub Wiki, where those blocks render with no
+// syntax highlighting.
+//
+// `default: false` is the load-bearing line. Running the full ruleset over this
+// repo drowns the signal in MD013 (line-length) violations and fights Prettier
+// over wrapping. Enabling one rule keeps the output at exactly the thing we
+// care about.
+//
+// Adding more rules is fine — measure first (`npx markdownlint-cli2 "**/*.md"`)
+// and expect to fix the backlog in the same change, or the hook just annoys
+// whoever touches an unrelated file next.
+//
+// No `globs` key on purpose. markdownlint-cli2 *appends* config globs to any
+// paths given on the command line, so with one here `lint-staged` would lint
+// every markdown file on every commit that touches a single one — and fail on
+// an unrelated file nobody staged. The `lint:md` script passes its own glob
+// instead, and `lint-staged` passes the staged paths.
+{
+  "config": {
+    "default": false,
+    "MD040": true,
+  },
+  "ignores": [
+    "node_modules",
+    "dist",
+    ".output",
+    "coverage",
+    "playwright-report",
+    "test-results",
+    ".claude/skills/**/references",
+  ],
+}

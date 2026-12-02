@@ -1,0 +1,17 @@
+name: Label PRs
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+jobs:
+  pr-labeler:
+    runs-on: ubuntu-latest
+    # Nothing runs on a draft. A PR opened as a draft is therefore labelled when
+    # it is marked ready instead of when it is opened — hence `ready_for_review`
+    # above, without which such a PR would never be labelled at all.
+    if: github.event.pull_request.draft == false
+    steps:
+      - uses: TimonVS/pr-labeler-action@v5.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,69 @@
+name: Create Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type"
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+jobs:
+  create-release:
+    name: Bump Version & Open Release PR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout development
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Bump version in package.json
+        id: bump
+        run: |
+          npm version ${{ inputs.bump }} --no-git-tag-version
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Create release branch & push
+        run: |
+          BRANCH="release/v${{ steps.bump.outputs.version }}"
+          git checkout -b "$BRANCH"
+          git add package.json package-lock.json
+          git commit -m "chore(MAP-0): bump version to v${{ steps.bump.outputs.version }}"
+          git push origin "$BRANCH"
+
+      - name: Open PR to production
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          gh pr create \
+            --base production \
+            --head "release/v${{ steps.bump.outputs.version }}" \
+            --title "Release v${{ steps.bump.outputs.version }}" \
+            --body "## Release v${{ steps.bump.outputs.version }}
+
+          Automated release PR — bump type: \`${{ inputs.bump }}\`
+
+          Once merged, the publish workflow will automatically:
+          - Create the GitHub release and tag \`v${{ steps.bump.outputs.version }}\`
+          - Open a back-merge PR from \`production\` into \`development\`
+          - Create Jira fix version \`v${{ steps.bump.outputs.version }}\`
+          - Set fix version and transition all \`Deploy\` issues in the MAP project to Done"

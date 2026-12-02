@@ -1,0 +1,24 @@
+# Config for TimonVS/pr-labeler-action — branch-prefix → PR label.
+#
+# Branches we use:
+#   feat/MAP-N-…       → feature
+#   fix/MAP-N-…        → bug
+#   chore/MAP-N-…      → chore
+#   docs/MAP-N-…       → docs
+#   refactor/MAP-N-…   → refactor
+#   epic/…             → epic
+#   release/v…         → release
+#   back-merge/v…      → back-merge
+#
+# Labels with these exact names must exist in the repo for the action to
+# attach them. Create them in Issues → Labels (or via gh label create).
+
+feat: ["feat/*", "feature/*"]
+bug: ["fix/*", "bug/*", "hotfix/*"]
+chore: ["chore/*"]
+docs: ["docs/*"]
+refactor: ["refactor/*"]
+test: ["test/*"]
+epic: ["epic/*"]
+release: ["release/*"]
+back-merge: ["back-merge/*"]

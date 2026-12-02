@@ -1,0 +1,50 @@
+name: CI Pipeline for Epic Branch Pull Requests
+
+on:
+  pull_request:
+    branches:
+      - "epic/**"
+    # See ci-pull.yml — drafts run nothing, so `ready_for_review` is the event
+    # that actually starts CI for a PR opened as a draft.
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # TIER 1: Static checks
+  static-analysis:
+    name: Translation Validation, Lint & Typecheck
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+      - run: npm ci
+      - name: Validate translations
+        run: npm run validate:translations
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx vite build
+        env:
+          NODE_ENV: production
+
+  # TIER 2: Logic Validation (Runs only if Tier 1 passes)
+  component-tests:
+    name: Vitest Component
+    needs: static-analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+      - run: npm ci
+      - run: npm run test:component

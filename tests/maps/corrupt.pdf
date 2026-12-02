@@ -1,0 +1,4 @@
+%PDF-1.4
+This file has a .pdf extension and PDF-looking header but is not a valid PDF
+document body, so pdf.js fails to parse it. Used to exercise graceful upload
+error handling (a meaningful message instead of a generic crash page).
