@@ -1,5 +1,10 @@
 name: Create Release
 
+# Step 1 of a release: branch `release/vX.Y.Z` off `main` with the bumped
+# version and open a PR into `production`. Merging it deploys to Cloudflare and
+# runs release-publish.yml (step 2), which tags the release and back-merges
+# `production` into `main`.
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,6 +16,11 @@ on:
           - patch
           - minor
           - major
+
+# The automatic token only reaches actions/setup-node here: checkout, the push
+# and the PR all use RELEASE_TOKEN, so the PR triggers CI.
+permissions:
+  contents: read
 
 jobs:
   create-release:
@@ -40,7 +50,7 @@ jobs:
         run: |
           npm version ${{ inputs.bump }} --no-git-tag-version
           VERSION=$(node -p "require('./package.json').version")
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create release branch & push
         run: |
@@ -50,18 +60,28 @@ jobs:
           git commit -m "chore(release): bump version to v${{ steps.bump.outputs.version }}"
           git push origin "$BRANCH"
 
-      - name: Open release PR into main
+      - name: Open PR to production
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ steps.bump.outputs.version }}
+          BUMP: ${{ inputs.bump }}
         run: |
+          BODY_FILE="$(mktemp)"
+          cat > "$BODY_FILE" <<EOF
+          ## Release v${VERSION}
+
+          Automated release PR — bump type: \`${BUMP}\`.
+
+          Merge with a **merge commit**. Once merged, Cloudflare deploys
+          \`production\` and the publish workflow automatically:
+
+          - creates the GitHub release and tag \`v${VERSION}\`
+          - opens a back-merge PR from \`production\` into \`main\`
+          - when the Jira secrets are configured, creates fix version
+            \`v${VERSION}\` and moves every \`Deploy\` issue in MAP to Done
+          EOF
           gh pr create \
-            --base main \
-            --head "release/v${{ steps.bump.outputs.version }}" \
-            --title "Release v${{ steps.bump.outputs.version }}" \
-            --body "## Release v${{ steps.bump.outputs.version }}
-
-          Automated release PR — bump type: \`${{ inputs.bump }}\`
-
-          Once merged into \`main\`, the publish workflow will automatically:
-          - Create the GitHub release and tag \`v${{ steps.bump.outputs.version }}\`
-          - When the Jira secrets are configured: create fix version \`v${{ steps.bump.outputs.version }}\` and transition all \`Deploy\` issues in the MAP project to Done"
+            --base production \
+            --head "release/v${VERSION}" \
+            --title "Release v${VERSION}" \
+            --body-file "$BODY_FILE"

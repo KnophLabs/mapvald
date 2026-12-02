@@ -9,6 +9,7 @@
 #   refactor/MAP-N-…   → refactor
 #   epic/…             → epic
 #   release/v…         → release (the automated version-bump PR)
+#   back-merge/v…      → back-merge (production -> main after a release)
 #
 # Labels with these exact names must exist in the repo for the action to
 # attach them. Create them in Issues → Labels (or via gh label create).
@@ -21,3 +22,4 @@ refactor: ["refactor/*"]
 test: ["test/*"]
 epic: ["epic/*"]
 release: ["release/*"]
+back-merge: ["back-merge/*"]
