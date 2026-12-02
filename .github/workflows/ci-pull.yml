@@ -23,24 +23,20 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The test tiers are pinned to ubuntu-24.04, not ubuntu-latest: `latest` moved
+# to 26.04, which Playwright 1.60 has no Chromium build for, so the e2e browser
+# install failed. All three share the node_modules cache, so they share an OS.
+# Move them to a newer image together, once Playwright supports it.
 jobs:
   # TIER 1: The Gatekeepers (Runs first)
   static-analysis:
     name: Translation Validation, Lint & Typecheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Drafts run nothing at all. CodeRabbit still reviews them (.coderabbit.yaml
     # sets `drafts: true`), so early feedback is unaffected — this only stops
     # runner minutes being spent on work that is still being iterated on.
-    # Back-merges (production -> main after a release) carry only commits that
-    # already passed CI on their way to production, so they skip the tiers. The
-    # branch name alone is not trusted (a fork can name a branch anything), so
-    # the skip also needs the head to live in THIS repo (write access only) and
-    # the base to be `main`.
     if: >-
-      !(startsWith(github.head_ref, 'back-merge/') &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.base_ref == 'main') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,19 +67,11 @@ jobs:
   component-tests:
     name: Vitest Component
     needs: static-analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Skipped on DRAFT PRs — during draft iteration the Tier-1
     # signal (translations / lint / typecheck / build) is enough.
-    # Back-merges (production -> main after a release) carry only commits that
-    # already passed CI on their way to production, so they skip the tiers. The
-    # branch name alone is not trusted (a fork can name a branch anything), so
-    # the skip also needs the head to live in THIS repo (write access only) and
-    # the base to be `main`.
     if: >-
-      !(startsWith(github.head_ref, 'back-merge/') &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.base_ref == 'main') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -103,18 +91,10 @@ jobs:
   e2e-tests:
     name: Playwright E2E Tests
     needs: component-tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Runs on non-draft PRs and manual dispatch; skipped on drafts.
-    # Back-merges (production -> main after a release) carry only commits that
-    # already passed CI on their way to production, so they skip the tiers. The
-    # branch name alone is not trusted (a fork can name a branch anything), so
-    # the skip also needs the head to live in THIS repo (write access only) and
-    # the base to be `main`.
     if: >-
-      !(startsWith(github.head_ref, 'back-merge/') &&
-        github.event.pull_request.head.repo.full_name == github.repository &&
-        github.base_ref == 'main') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
     # Healthy suite finishes well under 30m, but a single early
     # regression sends every retry through to its 30s timeout — the
     # cascade can blow past the budget. 60m leaves enough headroom for
@@ -205,7 +185,8 @@ jobs:
         if: failure()
         uses: andymckay/cancel-action@0.5
 
-  # GATE: Single required status check — passes immediately for back-merges
+  # GATE: Single required status check. Back-merges (production -> main) run
+  # the full pipeline like any other PR: no branch name earns a skip.
   ci-gate:
     name: CI Gate
     runs-on: ubuntu-latest
@@ -213,22 +194,13 @@ jobs:
     if: always()
     steps:
       - name: Evaluate CI result
-        # Untrusted values go in through env, never `${{ }}` inside the script:
-        # a fork's branch name could otherwise inject shell.
+        # Values go in through env, never `${{ }}` inside the script, so nothing
+        # a PR controls can be spliced into the shell.
         env:
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          THIS_REPO: ${{ github.repository }}
-          BASE_REF: ${{ github.base_ref }}
           IS_DRAFT: ${{ github.event.pull_request.draft }}
           ANY_FAILED: ${{ contains(needs.*.result, 'failure') }}
           ANY_CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: |
-          if [[ "$HEAD_REF" == back-merge/* && "$HEAD_REPO" == "$THIS_REPO" && "$BASE_REF" == "main" ]]; then
-            echo "Back-merge from production — already tested, gate passing"
-            exit 0
-          fi
-
           # Every tier is skipped on a draft, so the gate would pass by default
           # anyway (no failures among skipped jobs). Say so out loud instead of
           # relying on that, or a future reader reads a green tick as "tested".
