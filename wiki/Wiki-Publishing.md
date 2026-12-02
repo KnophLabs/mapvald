@@ -3,7 +3,7 @@
 This wiki **is** the project documentation — there is no separate `docs/`
 folder. It is **generated**, not hand-edited in the GitHub Wiki UI: the source
 lives in the
-[`wiki/`](https://github.com/KnophLabs/mapvald/tree/development/wiki) folder of
+[`wiki/`](https://github.com/KnophLabs/mapvald/tree/main/wiki) folder of
 the main repository and is published automatically.
 
 ## Keep the wiki updated (standing rule)
@@ -31,7 +31,7 @@ you find it stale.
 ## How it works
 
 1. You edit markdown in `wiki/` on a branch and open a PR.
-2. When the change merges to **`development`**, the **Publish Wiki** action
+2. When the change merges to **`main`**, the **Publish Wiki** action
    (`.github/workflows/publish-wiki.yml`) runs.
 3. The action clones `mapvald.wiki.git` and `rsync`s the `wiki/` folder over it
    (`--delete`, excluding `.git`), then commits and pushes.
@@ -83,7 +83,7 @@ npx markdownlint-cli2 "**/*.md" 2>&1 | grep MD040
 
 1. Create `wiki/My-New-Page.md`.
 2. Add a link in `wiki/_Sidebar.md` and, if relevant, `wiki/Home.md`.
-3. Open a PR; merge to `development`; the page appears after the action runs.
+3. Open a PR; merge to `main`; the page appears after the action runs.
 
 ## One-time GitHub setup (maintainer runbook)
 
@@ -100,7 +100,7 @@ reference, or for standing a new repo up:
 3. **Allow Actions to write** — Settings → Actions → General → Workflow
    permissions → **Read and write permissions**. The workflow also declares
    `permissions: contents: write`.
-4. **Trigger the first publish** — merge a `wiki/**` change to `development`, or
+4. **Trigger the first publish** — merge a `wiki/**` change to `main`, or
    **Actions → Publish Wiki → Run workflow**.
 
 ## Verifying and troubleshooting
@@ -113,7 +113,7 @@ or "No wiki changes to publish."
 | --------------------------------- | -------------------------------------------------------------------------------------- |
 | Workflow fails cloning the wiki   | Wiki not enabled, or first page never created (steps 1–2)                              |
 | `403` / permission denied on push | Workflow permissions not set to read/write (step 3)                                    |
-| Changes do not appear             | Push did not touch `wiki/**`, or was not on `development`. Use **Run workflow**        |
+| Changes do not appear             | Push did not touch `wiki/**`, or was not on `main`. Use **Run workflow**               |
 | Wiki emptied / pages missing      | Source path did not resolve to `wiki/` — the explicit `rsync wiki/ …` step avoids this |
 | A UI edit disappeared             | Expected — the sync mirrors `wiki/`. Make the change in `wiki/` instead                |
 

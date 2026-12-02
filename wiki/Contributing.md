@@ -8,7 +8,7 @@ bug fixes, features, translations and documentation alike. The repository is
 
 1. **Fork** the repository and clone your fork. Set up with [[Developer Setup]]
    — it is just Node 24 and `npm ci`.
-2. **Branch** off `development` (the default branch), named for the kind of
+2. **Branch** off `main` (the default and only long-lived branch), named for the kind of
    change:
 
    ```text
@@ -18,7 +18,7 @@ bug fixes, features, translations and documentation alike. The repository is
    ```
 
 3. Make the change, meeting the [Definition of Done](#definition-of-done) below.
-4. **Open a pull request** into `development`. Open it as a draft while you
+4. **Open a pull request** into `main`. Open it as a draft while you
    iterate if you like — CI runs once you mark it **Ready for review**. See
    [[CI and Releases]].
 
@@ -77,7 +77,7 @@ are in [[Coding Standards]].
 
 ## License
 
-Mapvald is released under the [MIT License](https://github.com/KnophLabs/mapvald/blob/development/LICENSE).
+Mapvald is released under the [MIT License](https://github.com/KnophLabs/mapvald/blob/main/LICENSE).
 By contributing, you agree that your contributions are licensed under the same
 terms.
 

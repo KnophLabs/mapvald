@@ -142,7 +142,7 @@ E2E runs in CI once a PR is marked ready for review.
 
 ## CI Pipeline
 
-`.github/workflows/ci-pull.yml` runs on PRs to `main`, `development`, `release/**`, `production`:
+`.github/workflows/ci-pull.yml` runs on PRs to `main` and on pushes to `main` — the only long-lived branch:
 
 1. **Tier 1 — Static Analysis**: translations → lint → typecheck → build
 2. **Tier 2 — Component Tests**: Vitest

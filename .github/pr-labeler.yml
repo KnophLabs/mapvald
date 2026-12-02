@@ -1,14 +1,14 @@
 # Config for TimonVS/pr-labeler-action — branch-prefix → PR label.
 #
-# Branches we use:
+# Branches we use (all branch from and merge into `main`; the MAP-N part is
+# Knoph Labs' Jira key and is optional for outside contributors):
 #   feat/MAP-N-…       → feature
 #   fix/MAP-N-…        → bug
 #   chore/MAP-N-…      → chore
 #   docs/MAP-N-…       → docs
 #   refactor/MAP-N-…   → refactor
 #   epic/…             → epic
-#   release/v…         → release
-#   back-merge/v…      → back-merge
+#   release/v…         → release (the automated version-bump PR)
 #
 # Labels with these exact names must exist in the repo for the action to
 # attach them. Create them in Issues → Labels (or via gh label create).
@@ -21,4 +21,3 @@ refactor: ["refactor/*"]
 test: ["test/*"]
 epic: ["epic/*"]
 release: ["release/*"]
-back-merge: ["back-merge/*"]

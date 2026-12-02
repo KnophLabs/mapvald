@@ -5,7 +5,7 @@ pastes a link into Slack, WhatsApp, X or LinkedIn.
 
 ## The single source of truth
 
-[`src/lib/seo.ts`](https://github.com/KnophLabs/mapvald/blob/development/src/lib/seo.ts)
+[`src/lib/seo.ts`](https://github.com/KnophLabs/mapvald/blob/main/src/lib/seo.ts)
 holds the origin, the social image, the public route list and the `pageSeo()`
 helper. Everything else reads from it:
 

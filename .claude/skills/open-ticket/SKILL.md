@@ -1,6 +1,6 @@
 ---
 name: open-ticket
-description: Internal Knoph Labs workflow (needs access to the MAP Jira project). Open a MAP Jira ticket, move it to In Progress, branch off development with the ticket key, check it out, then start the described work. Use when the user says "open ticket <description>", "open a ticket for X", or otherwise asks to start a new piece of tracked work.
+description: Internal Knoph Labs workflow (needs access to the MAP Jira project). Open a MAP Jira ticket, move it to In Progress, branch off main with the ticket key, check it out, then start the described work. Use when the user says "open ticket <description>", "open a ticket for X", or otherwise asks to start a new piece of tracked work.
 metadata:
   author: Marcus Knoph
   organization: Knoph Labs
@@ -19,7 +19,7 @@ Turn _"open ticket &lt;description&gt;"_ into the full start-of-work ritual:
 1. **Create** a Jira issue in **MAP** describing the problem
 2. **Move it to In Progress** (and flag the manual Backlog → board drag — see
    the gap in step 2)
-3. **Branch** off `development`, named with the returned key
+3. **Branch** off `main`, named with the returned key
 4. **Check out** the branch
 5. **Start working** on the described problem
 
@@ -106,14 +106,14 @@ and there's no Jira CLI or API token on this machine.
 board in the Jira UI.** Don't claim it's on the board. If a Jira API token ever
 lands in the environment, this step can be scripted and this note removed.
 
-## 3. Branch off development
+## 3. Branch off main
 
-Always branch from **`origin/development`** — never from whatever is currently
+Always branch from **`origin/main`** — never from whatever is currently
 checked out. A previous ticket's branch is a common and easy mistake.
 
 ```bash
-git fetch origin development --quiet
-git checkout -b <type>/MAP-<n>-<kebab-summary> origin/development
+git fetch origin main --quiet
+git checkout -b <type>/MAP-<n>-<kebab-summary> origin/main
 ```
 
 **Check `git status` first.** Untracked files follow you across branches (fine,

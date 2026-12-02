@@ -2,24 +2,18 @@ name: CI Pipeline for Pull Requests
 
 on:
   pull_request:
+    # One long-lived branch: everything lands on `main` through a pull request.
     branches:
       - main
-      - development
-      # `release/**`, not a bare `release`: the filter is a glob against the BASE
-      # branch, and no branch is ever literally named `release` — they are
-      # `release/v2.1.0` and the like, which a bare `release` does not match. So
-      # this entry matched nothing, and a PR opened against an in-flight release
-      # branch (a hotfix, say) ran no CI at all, silently.
-      #
-      # The release PR itself is unaffected either way: release-create.yml opens
-      # `release/vX.Y.Z` -> `production`, and the base is what is filtered on.
-      - "release/**"
-      - production
     # `ready_for_review` is load-bearing: nothing runs while a PR is a draft, so
     # flipping it to "Ready for review" is the ONLY event that starts CI. Without
     # this type the required `CI Gate` check would never appear on a PR that was
     # opened as a draft, and it would be unmergeable.
     types: [opened, synchronize, reopened, ready_for_review]
+  # Also on every push to main, so the default branch always has a result.
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -35,8 +29,7 @@ jobs:
     # sets `drafts: true`), so early feedback is unaffected — this only stops
     # runner minutes being spent on work that is still being iterated on.
     if: >-
-      !startsWith(github.head_ref, 'back-merge/') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,8 +64,7 @@ jobs:
     # Skipped on DRAFT PRs — during draft iteration the Tier-1
     # signal (translations / lint / typecheck / build) is enough.
     if: >-
-      !startsWith(github.head_ref, 'back-merge/') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -93,10 +85,9 @@ jobs:
     name: Playwright E2E Tests
     needs: component-tests
     runs-on: ubuntu-latest
-    # Runs on non-draft PRs (and manual dispatch); skipped on drafts + back-merges.
+    # Runs on non-draft PRs pushes to main and manual dispatch; skipped on drafts.
     if: >-
-      !startsWith(github.head_ref, 'back-merge/') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+      github.event_name != 'pull_request' || github.event.pull_request.draft == false
     # Healthy suite finishes well under 30m, but a single early
     # regression sends every retry through to its 30s timeout — the
     # cascade can blow past the budget. 60m leaves enough headroom for
@@ -187,7 +178,7 @@ jobs:
         if: failure()
         uses: andymckay/cancel-action@0.5
 
-  # GATE: Single required status check — passes immediately for back-merges
+  # GATE: Single required status check
   ci-gate:
     name: CI Gate
     runs-on: ubuntu-latest
@@ -196,11 +187,6 @@ jobs:
     steps:
       - name: Evaluate CI result
         run: |
-          if [[ "${{ github.head_ref }}" == back-merge/* ]]; then
-            echo "Back-merge from production — CI skipped, gate passing"
-            exit 0
-          fi
-
           # Every tier is skipped on a draft, so the gate would pass by default
           # anyway (no failures among skipped jobs). Say so out loud instead of
           # relying on that, or a future reader reads a green tick as "tested".

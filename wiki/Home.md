@@ -6,12 +6,12 @@ geographic bounds and overlays it on an interactive Leaflet map with your live
 GPS position. Stack several maps, record your track as GPX, and keep working
 once you are off-grid.
 
-**Mapvald is open source ([MIT](https://github.com/KnophLabs/mapvald/blob/development/LICENSE))
+**Mapvald is open source ([MIT](https://github.com/KnophLabs/mapvald/blob/main/LICENSE))
 and local-only.** There are no accounts and nothing to sign up for: your maps
 are parsed and stored in your own browser and never leave your device. Every
 feature is available to everyone.
 
-> This wiki is published automatically from the [`wiki/`](https://github.com/KnophLabs/mapvald/tree/development/wiki) folder in the main repository. **Edit the markdown there, not these pages directly** — see [[Wiki Publishing]].
+> This wiki is published automatically from the [`wiki/`](https://github.com/KnophLabs/mapvald/tree/main/wiki) folder in the main repository. **Edit the markdown there, not these pages directly** — see [[Wiki Publishing]].
 
 ---
 

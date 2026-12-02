@@ -89,10 +89,6 @@ below looks out of date.
    A run that says "cancelled" with no failed step was almost certainly
    superseded by a later push. Check the SHA before diagnosing a ghost.
 
-A fourth, specific to this repo: **back-merge branches skip CI entirely** and
-`CI Gate` passes for them by design. A back-merge PR with no test jobs is not
-broken.
-
 The failing jobs already print diagnostics — use them before re-running anything
 locally:
 
