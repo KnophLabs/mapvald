@@ -19,7 +19,7 @@ TanStack Start routes every `.tsx` file in `src/routes/`. Do **not** create
 `src/routeTree.gen.ts` is generated. Never edit it.
 
 The canonical short version lives in
-[`src/routes/README.md`](https://github.com/KnophLabs/mapvald/blob/development/src/routes/README.md).
+[`src/routes/README.md`](https://github.com/KnophLabs/mapvald/blob/main/src/routes/README.md).
 
 ## Current routes
 

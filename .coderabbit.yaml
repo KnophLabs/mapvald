@@ -6,7 +6,7 @@
 #    the whole build, so CodeRabbit's default of skipping drafts means the review
 #    lands only at the end, when acting on it is most expensive.
 #
-# 2. Review only what is worth reviewing — pull requests into `development`, and
+# 2. Review only what is worth reviewing — pull requests into `main`, and
 #    nothing else. See the note on `base_branches` below.
 #
 # 3. Teach it this repo. The standards already exist in
@@ -42,30 +42,12 @@ reviews:
     enabled: true
     # The whole point of this file. Work here happens on drafts.
     drafts: true
-    # Review only pull requests whose BASE is `development`.
-    #
-    # `development` is where code is actually written, so it is the one place a
-    # review changes the outcome. This list previously also carried `production`
-    # and `release/.*`, which meant the release train got reviewed a second time:
-    # `release/vX.Y.Z -> production` carries a whole sprint of already-reviewed
-    # commits and produced a review nobody reads. Dropping those two entries is
-    # what turns that off.
-    #
-    # Two things to know before editing this list:
-    #
-    # 1. `base_branches` EXTENDS the repository default branch, it does not
-    #    replace it. The default branch is always reviewed. Here that branch IS
-    #    `development`, so this single entry is really documentation of the
-    #    default — removing it would change nothing.
-    # 2. It filters on the BASE branch only. There is no head-branch selector, so
-    #    it cannot exclude `back-merge/*` — those target `development` and are
-    #    still reviewed, unlike in `ci-pull.yml`, which skips them via
-    #    `github.head_ref`. If back-merge reviews become a nuisance, the
-    #    supported lever is a per-PR skip (a `reviews.labels` exclusion against
-    #    the `back-merge` label from `.github/pr-labeler.yml`, or `@coderabbitai
-    #    ignore`), not this list.
+    # Review only pull requests whose BASE is `main`, the single long-lived
+    # branch. `base_branches` EXTENDS the repository default branch rather than
+    # replacing it, and `main` is the default, so this entry documents the
+    # default more than it changes anything.
     base_branches:
-      - development
+      - main
 
   # Generated, vendored or build output. Reviewing them produces noise about code
   # no human wrote and nobody will edit by hand.

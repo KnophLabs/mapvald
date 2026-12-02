@@ -5,7 +5,7 @@ database, no Docker, no API keys.
 
 ## Prerequisites
 
-- **Node 24** (bundles npm 11). Pinned via [`.nvmrc`](https://github.com/KnophLabs/mapvald/blob/development/.nvmrc) — run `nvm use`.
+- **Node 24** (bundles npm 11). Pinned via [`.nvmrc`](https://github.com/KnophLabs/mapvald/blob/main/.nvmrc) — run `nvm use`.
   **Do not use Node 22 / npm 10**: its lockfile resolution differs and `npm ci` fails.
 
 That is all. There is nothing else to install or start.

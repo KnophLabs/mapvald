@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout development
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: development
+          ref: main
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN }}
 
@@ -47,23 +47,21 @@ jobs:
           BRANCH="release/v${{ steps.bump.outputs.version }}"
           git checkout -b "$BRANCH"
           git add package.json package-lock.json
-          git commit -m "chore(MAP-0): bump version to v${{ steps.bump.outputs.version }}"
+          git commit -m "chore(release): bump version to v${{ steps.bump.outputs.version }}"
           git push origin "$BRANCH"
 
-      - name: Open PR to production
+      - name: Open release PR into main
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           gh pr create \
-            --base production \
+            --base main \
             --head "release/v${{ steps.bump.outputs.version }}" \
             --title "Release v${{ steps.bump.outputs.version }}" \
             --body "## Release v${{ steps.bump.outputs.version }}
 
           Automated release PR — bump type: \`${{ inputs.bump }}\`
 
-          Once merged, the publish workflow will automatically:
+          Once merged into \`main\`, the publish workflow will automatically:
           - Create the GitHub release and tag \`v${{ steps.bump.outputs.version }}\`
-          - Open a back-merge PR from \`production\` into \`development\`
-          - Create Jira fix version \`v${{ steps.bump.outputs.version }}\`
-          - Set fix version and transition all \`Deploy\` issues in the MAP project to Done"
+          - When the Jira secrets are configured: create fix version \`v${{ steps.bump.outputs.version }}\` and transition all \`Deploy\` issues in the MAP project to Done"

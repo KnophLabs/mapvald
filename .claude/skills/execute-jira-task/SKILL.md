@@ -219,8 +219,8 @@ Repo-specific traps worth re-reading before you touch them:
 Also:
 
 - **Branch discipline.** If the current branch already carries this ticket's key,
-  stay on it. Otherwise `git fetch origin development` and branch off
-  **`origin/development`** — never off whatever happens to be checked out.
+  stay on it. Otherwise `git fetch origin main` and branch off
+  **`origin/main`** — never off whatever happens to be checked out.
   Name it `<type>/MAP-<n>-<kebab-summary>`, where `<type>` is the commit type
   you'll use later (`feat` for new behaviour, `fix` **only** for a real bug,
   `chore` for tooling, `docs`, `test`). A Jira **Bug** is usually `fix/`; a
@@ -272,7 +272,7 @@ Only once §6 is genuinely true:
    enforces `<type>[(scope)][!]: <description>`; the scope is optional for
    outside contributors, but internal Knoph Labs work always uses the ticket key
    as the scope. Then push and open the **draft** PR
-   against `development` (only if the approved plan said so — see §4). CodeRabbit
+   against `main` (only if the approved plan said so — see §4). CodeRabbit
    reviews drafts here on purpose (`.coderabbit.yaml` sets `drafts: true`), so
    expect its pass while the PR is still draft.
 2. **Move the ticket to Review** — read the live transitions first rather than

@@ -1,9 +1,9 @@
 # Coding Standards
 
 The always-current sources are
-[`.github/copilot-instructions.md`](https://github.com/KnophLabs/mapvald/blob/development/.github/copilot-instructions.md)
+[`.github/copilot-instructions.md`](https://github.com/KnophLabs/mapvald/blob/main/.github/copilot-instructions.md)
 and
-[`.github/instructions/AI_Guidelines.instructions.md`](https://github.com/KnophLabs/mapvald/blob/development/.github/instructions/AI_Guidelines.instructions.md).
+[`.github/instructions/AI_Guidelines.instructions.md`](https://github.com/KnophLabs/mapvald/blob/main/.github/instructions/AI_Guidelines.instructions.md).
 This page summarises them and says where each rule is actually enforced. If they
 disagree with this page, **they win and this page is stale** — fix it.
 
