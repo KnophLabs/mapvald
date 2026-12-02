@@ -1,18 +1,18 @@
 name: Publish Release
 
 on:
-  # A merged release PR bumps package.json on main. Other package.json edits
-  # (dependency bumps) also trigger this, but the tag check below skips them
-  # because the version has not changed.
+  # Step 2 of a release: a merged `release/vX.Y.Z` PR bumps package.json on
+  # `production` (what Cloudflare deploys). Tag it, publish the GitHub release,
+  # and back-merge `production` into `main` so `main` carries the bump.
   push:
     branches:
-      - main
+      - production
     paths:
       - "package.json"
   workflow_dispatch:
     inputs:
       version:
-        description: "Override version (without v prefix, e.g. 1.2.0). Leave blank to read from package.json on main."
+        description: "Override version (without v prefix, e.g. 1.2.0). Leave blank to read from package.json on production."
         required: false
         type: string
 
@@ -26,10 +26,10 @@ jobs:
       HAS_JIRA: ${{ secrets.JIRA_API_TOKEN != '' }}
 
     steps:
-      - name: Checkout main
+      - name: Checkout production
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: production
           fetch-depth: 0
           token: ${{ secrets.RELEASE_TOKEN }}
 
@@ -71,7 +71,42 @@ jobs:
           gh release create "v${{ steps.version.outputs.version }}" \
             --title "v${{ steps.version.outputs.version }}" \
             --generate-notes \
-            --target main
+            --target production
+
+      # The PR is opened with RELEASE_TOKEN, so it needs the maintainer to merge
+      # it (main is protected and requires a code-owner review). CI Gate passes
+      # straight away for `back-merge/*` heads — see ci-pull.yml.
+      - name: Open back-merge PR into main
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          BRANCH="back-merge/v${VERSION}"
+
+          # Skip if the branch already exists — a prior run already did this step
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "Branch $BRANCH already exists — skipping back-merge"
+            exit 0
+          fi
+
+          git fetch origin main
+          git checkout -b "$BRANCH" origin/main
+          git merge origin/production --no-edit
+          git push origin "$BRANCH"
+
+          PR_URL=$(gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "chore(release): back-merge v${VERSION} into main" \
+            --body "Automated back-merge of \`production\` into \`main\` after release v${VERSION}. Merge with a **merge commit**.")
+
+          # Auto-merge closes it once its checks and review are satisfied, when
+          # the repo allows auto-merge; otherwise merge it by hand.
+          gh pr merge "$PR_URL" --auto --merge || \
+            echo "Auto-merge not enabled in repo settings — merge the PR manually: $PR_URL"
 
       - name: Update Jira — create fix version & close Deploy issues
         if: env.HAS_JIRA == 'true' && steps.check-tag.outputs.exists == 'false'

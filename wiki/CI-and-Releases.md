@@ -4,25 +4,30 @@ Five workflows under `.github/workflows/`, plus the wiki publisher. None of them
 needs a database or any backend service — CI is static analysis, component tests
 and Playwright e2e against the dev server.
 
-| Workflow              | Trigger                                                                      | Job                                     |
-| --------------------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| `ci-pull.yml`         | PRs to `main` (drafts skipped), pushes to `main`, or manual dispatch         | The three test tiers behind `CI Gate`   |
-| `ci-pull-epic.yml`    | PRs to `epic/**`, drafts skipped                                             | Static checks, then component tests     |
-| `ci-pull-labeler.yml` | PR `opened` or `ready_for_review`, drafts skipped                            | Attaches a label from the branch prefix |
-| `release-create.yml`  | manual dispatch                                                              | Bump version, open the release PR       |
-| `release-publish.yml` | push to `main` touching `package.json`, or manual dispatch                   | Tag, GitHub release, optional Jira      |
-| `publish-wiki.yml`    | push to `main` touching `wiki/**` or the workflow itself, or manual dispatch | Mirror `wiki/` to the GitHub Wiki       |
+Only pull requests run CI. The one workflow that runs on a push to `main` is
+the wiki publisher.
+
+| Workflow              | Trigger                                                                   | Job                                     |
+| --------------------- | ------------------------------------------------------------------------- | --------------------------------------- |
+| `ci-pull.yml`         | PRs to `main`, `release/**` or `production` (drafts skipped), or dispatch | The three test tiers behind `CI Gate`   |
+| `ci-pull-epic.yml`    | PRs to `epic/**`, drafts skipped                                          | Static checks, then component tests     |
+| `ci-pull-labeler.yml` | PR `opened` or `ready_for_review`, drafts skipped                         | Attaches a label from the branch prefix |
+| `release-create.yml`  | manual dispatch                                                           | Bump version, open the release PR       |
+| `release-publish.yml` | push to `production` touching `package.json`, or manual dispatch          | Tag, GitHub release, back-merge, Jira   |
+| `publish-wiki.yml`    | push to `main` touching `wiki/**` or the workflow itself                  | Mirror `wiki/` to the GitHub Wiki       |
 
 ## Branches
 
-`main` is the **only long-lived branch**. It is the default branch, every PR
-targets it, it is what Cloudflare deploys, and release tags are cut on it.
+| Branch          | Purpose                                                                  |
+| --------------- | ------------------------------------------------------------------------ |
+| `main`          | **Default branch.** Every contributor PR targets it.                     |
+| `production`    | What Cloudflare deploys. Changed only by release PRs. Tags are cut here. |
+| `release/v*`    | Short-lived version bump off `main`, created by `release-create`         |
+| `back-merge/v*` | Short-lived, created by `release-publish` to bring the bump to `main`    |
+| `epic/*`        | Optional long-running feature lines                                      |
 
-| Branch       | Purpose                                                  |
-| ------------ | -------------------------------------------------------- |
-| `main`       | **Default branch.** PRs target this; deployed on merge.  |
-| `release/v*` | Short-lived version-bump PR, created by `release-create` |
-| `epic/*`     | Optional long-running feature lines                      |
+`main` and `production` are protected by a repository ruleset (see
+[Branch protection](#branch-protection)).
 
 Feature branches are named `<type>/<short-summary>` (Knoph Labs uses
 `<type>/MAP-<n>-<kebab-summary>`), matching the commit type the `commit-msg`
@@ -52,8 +57,11 @@ hook will require. See [[Contributing]].
 - `CI Gate` reports green on a draft and says explicitly that nothing ran. A
   draft cannot be merged anyway, and flipping it to ready fires a fresh, real
   run.
-- **Pushes to `main` run the full pipeline too**, so the default branch always
-  shows a current result.
+- **Nothing runs on push.** CI belongs to the pull request, where a red result
+  can still stop the change. The only push-triggered workflows are the wiki
+  publisher (`main`) and the release publisher (`production`).
+- **Back-merge PRs skip the tiers** and `CI Gate` passes straight away: their
+  commits already passed CI on the way to `production`.
 - The e2e tier needs **no secrets and no services**: Playwright starts the dev
   server itself, and the app is local-only. It uploads the Playwright HTML report
   as an artifact (kept 7 days) and prints a summary of failed specs.
@@ -70,7 +78,7 @@ See [[Testing]] for what each tier actually asserts.
 ```text
 feat/*      → feat        epic/*        → epic
 fix/*       → bug         release/*     → release
-chore/*     → chore
+chore/*     → chore       back-merge/*  → back-merge
 docs/*      → docs
 refactor/*  → refactor
 test/*      → test
@@ -83,21 +91,39 @@ them. On a fork, create them under **Issues → Labels** if you want labelling.
 
 1. **Actions → Create Release → Run workflow**, choosing the bump
    (`patch` / `minor` / `major`).
-2. The workflow bumps `package.json`, pushes a `release/vX.Y.Z` branch, and
-   opens a PR into `main`.
-3. Review and merge that PR.
-4. The push to `main` triggers `release-publish.yml`, which:
-   - determines the version from `package.json` (or a dispatch override),
-   - skips everything if the tag already exists — so an ordinary dependency
-     bump that touches `package.json` does not publish anything,
-   - creates the tag and the GitHub release on `main`,
+2. The workflow branches `release/vX.Y.Z` off `main` with the bumped
+   `package.json`, and opens a PR into `production`.
+3. Review, approve and merge that PR with a **merge commit**. Cloudflare
+   deploys `production`.
+4. The push to `production` runs `release-publish.yml`, which:
+   - reads the version from `package.json` (or a dispatch override),
+   - skips the tag and release if that tag already exists,
+   - creates the tag and the GitHub release on `production`,
+   - opens a **back-merge PR** (`back-merge/vX.Y.Z` → `main`),
    - **only if the `JIRA_API_TOKEN` secret is set**, creates the `vX.Y.Z` fix
-     version in Jira and transitions every issue in the **Deploy** column to
-     **Done**.
+     version in Jira and moves every issue in the **Deploy** column to **Done**.
+5. Merge the back-merge PR so `main` carries the version bump. It is opened
+   with your token, so you merge it using the admin bypass (see below).
+
+## Branch protection
+
+One repository ruleset, **Protect main and production**, covers both branches:
+
+- **Pull request required** — no direct pushes, for anyone.
+- **One approval from a code owner** (`.github/CODEOWNERS`), dismissed when new
+  commits are pushed.
+- **`CI Gate` must pass.**
+- **No force-push and no deletion.**
+
+The maintainer (repository admin) can bypass the review requirement **only
+inside a pull request**, so they can merge their own PRs — they still cannot
+push directly. Outside contributors have no write access: they fork and open a
+PR, and nothing merges without the maintainer's approval.
 
 ### Secrets
 
-- **`RELEASE_TOKEN`** — required by both release workflows. The default
+- **`RELEASE_TOKEN`** — required by both release workflows; a PR opened
+  with it (unlike one opened with `GITHUB_TOKEN`) triggers CI. The default
   `GITHUB_TOKEN` cannot push past branch protection.
 - **`JIRA_API_TOKEN`, `JIRA_BASE_URL`, `JIRA_USER_EMAIL`, `JIRA_PROJECT_KEY`** —
   optional, for Knoph Labs' Jira step. Without `JIRA_API_TOKEN` the step is
@@ -108,7 +134,7 @@ The PR pipeline and the wiki publisher use only the built-in `GITHUB_TOKEN`.
 ## Deployment
 
 Mapvald deploys as a **Cloudflare Worker** (`wrangler.jsonc`, worker name
-`mapvald`) with `main` as the production branch. Cloudflare builds on
+`mapvald`) with **`production`** as the production branch. Cloudflare builds on
 push. Locally, or to deploy your own copy:
 
 ```bash

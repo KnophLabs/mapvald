@@ -1,0 +1,3 @@
+# Every change needs the maintainer's approval. The "Protect main and production"
+# ruleset requires a code-owner review on PRs into `main` and `production`.
+* @NorseByte

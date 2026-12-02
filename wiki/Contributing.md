@@ -8,7 +8,7 @@ bug fixes, features, translations and documentation alike. The repository is
 
 1. **Fork** the repository and clone your fork. Set up with [[Developer Setup]]
    — it is just Node 24 and `npm ci`.
-2. **Branch** off `main` (the default and only long-lived branch), named for the kind of
+2. **Branch** off `main` (the default branch), named for the kind of
    change:
 
    ```text

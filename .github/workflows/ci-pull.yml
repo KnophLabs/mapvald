@@ -2,18 +2,21 @@ name: CI Pipeline for Pull Requests
 
 on:
   pull_request:
-    # One long-lived branch: everything lands on `main` through a pull request.
+    # `main` is where work lands, `production` is what Cloudflare deploys, and
+    # `release/vX.Y.Z` is the short-lived version-bump branch between them.
+    # `release/**`, not a bare `release`: the filter is a glob against the BASE
+    # branch, so a hotfix PR into an in-flight release branch is covered too.
     branches:
       - main
+      - "release/**"
+      - production
     # `ready_for_review` is load-bearing: nothing runs while a PR is a draft, so
     # flipping it to "Ready for review" is the ONLY event that starts CI. Without
     # this type the required `CI Gate` check would never appear on a PR that was
     # opened as a draft, and it would be unmergeable.
     types: [opened, synchronize, reopened, ready_for_review]
-  # Also on every push to main, so the default branch always has a result.
-  push:
-    branches:
-      - main
+  # Deliberately no `push` trigger: CI runs on the pull request, before a merge,
+  # which is the only point where a result can still stop the change.
   workflow_dispatch:
 
 concurrency:
@@ -28,8 +31,16 @@ jobs:
     # Drafts run nothing at all. CodeRabbit still reviews them (.coderabbit.yaml
     # sets `drafts: true`), so early feedback is unaffected — this only stops
     # runner minutes being spent on work that is still being iterated on.
+    # Back-merges (production -> main after a release) carry only commits that
+    # already passed CI on their way to production, so they skip the tiers. The
+    # branch name alone is not trusted (a fork can name a branch anything), so
+    # the skip also needs the head to live in THIS repo (write access only) and
+    # the base to be `main`.
     if: >-
-      github.event_name != 'pull_request' || github.event.pull_request.draft == false
+      !(startsWith(github.head_ref, 'back-merge/') &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.base_ref == 'main') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -63,8 +74,16 @@ jobs:
     runs-on: ubuntu-latest
     # Skipped on DRAFT PRs — during draft iteration the Tier-1
     # signal (translations / lint / typecheck / build) is enough.
+    # Back-merges (production -> main after a release) carry only commits that
+    # already passed CI on their way to production, so they skip the tiers. The
+    # branch name alone is not trusted (a fork can name a branch anything), so
+    # the skip also needs the head to live in THIS repo (write access only) and
+    # the base to be `main`.
     if: >-
-      github.event_name != 'pull_request' || github.event.pull_request.draft == false
+      !(startsWith(github.head_ref, 'back-merge/') &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.base_ref == 'main') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -85,9 +104,17 @@ jobs:
     name: Playwright E2E Tests
     needs: component-tests
     runs-on: ubuntu-latest
-    # Runs on non-draft PRs pushes to main and manual dispatch; skipped on drafts.
+    # Runs on non-draft PRs and manual dispatch; skipped on drafts.
+    # Back-merges (production -> main after a release) carry only commits that
+    # already passed CI on their way to production, so they skip the tiers. The
+    # branch name alone is not trusted (a fork can name a branch anything), so
+    # the skip also needs the head to live in THIS repo (write access only) and
+    # the base to be `main`.
     if: >-
-      github.event_name != 'pull_request' || github.event.pull_request.draft == false
+      !(startsWith(github.head_ref, 'back-merge/') &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.base_ref == 'main') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     # Healthy suite finishes well under 30m, but a single early
     # regression sends every retry through to its 30s timeout — the
     # cascade can blow past the budget. 60m leaves enough headroom for
@@ -178,7 +205,7 @@ jobs:
         if: failure()
         uses: andymckay/cancel-action@0.5
 
-  # GATE: Single required status check
+  # GATE: Single required status check — passes immediately for back-merges
   ci-gate:
     name: CI Gate
     runs-on: ubuntu-latest
@@ -186,17 +213,31 @@ jobs:
     if: always()
     steps:
       - name: Evaluate CI result
+        # Untrusted values go in through env, never `${{ }}` inside the script:
+        # a fork's branch name could otherwise inject shell.
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.base_ref }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          ANY_FAILED: ${{ contains(needs.*.result, 'failure') }}
+          ANY_CANCELLED: ${{ contains(needs.*.result, 'cancelled') }}
         run: |
+          if [[ "$HEAD_REF" == back-merge/* && "$HEAD_REPO" == "$THIS_REPO" && "$BASE_REF" == "main" ]]; then
+            echo "Back-merge from production — already tested, gate passing"
+            exit 0
+          fi
+
           # Every tier is skipped on a draft, so the gate would pass by default
           # anyway (no failures among skipped jobs). Say so out loud instead of
           # relying on that, or a future reader reads a green tick as "tested".
-          if [[ "${{ github.event.pull_request.draft }}" == "true" ]]; then
+          if [[ "$IS_DRAFT" == "true" ]]; then
             echo "Draft PR — nothing ran. Mark it ready for review to run CI."
             exit 0
           fi
 
-          if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" ]] || \
-             [[ "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+          if [[ "$ANY_FAILED" == "true" ]] || [[ "$ANY_CANCELLED" == "true" ]]; then
             echo "CI failed — one or more jobs did not pass"
             exit 1
           fi
