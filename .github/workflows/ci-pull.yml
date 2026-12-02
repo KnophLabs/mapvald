@@ -23,11 +23,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# The test tiers are pinned to ubuntu-24.04, not ubuntu-latest: `latest` moved
+# to 26.04, which Playwright 1.60 has no Chromium build for, so the e2e browser
+# install failed. All three share the node_modules cache, so they share an OS.
+# Move them to a newer image together, once Playwright supports it.
 jobs:
   # TIER 1: The Gatekeepers (Runs first)
   static-analysis:
     name: Translation Validation, Lint & Typecheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Drafts run nothing at all. CodeRabbit still reviews them (.coderabbit.yaml
     # sets `drafts: true`), so early feedback is unaffected — this only stops
     # runner minutes being spent on work that is still being iterated on.
@@ -63,7 +67,7 @@ jobs:
   component-tests:
     name: Vitest Component
     needs: static-analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Skipped on DRAFT PRs — during draft iteration the Tier-1
     # signal (translations / lint / typecheck / build) is enough.
     if: >-
@@ -87,7 +91,7 @@ jobs:
   e2e-tests:
     name: Playwright E2E Tests
     needs: component-tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Runs on non-draft PRs and manual dispatch; skipped on drafts.
     if: >-
       github.event_name != 'pull_request' || github.event.pull_request.draft == false

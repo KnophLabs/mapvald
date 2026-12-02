@@ -65,6 +65,9 @@ hook will require. See [[Contributing]].
 - The e2e tier needs **no secrets and no services**: Playwright starts the dev
   server itself, and the app is local-only. It uploads the Playwright HTML report
   as an artifact (kept 7 days) and prints a summary of failed specs.
+- The test tiers run on **`ubuntu-24.04`**, pinned rather than
+  `ubuntu-latest`: `latest` became Ubuntu 26.04, which Playwright 1.60 has no
+  Chromium build for. Move to a newer image once Playwright supports it.
 - Node **24** everywhere, with `node_modules` cached on the lockfile hash and
   Playwright browsers cached on the Playwright version.
 
