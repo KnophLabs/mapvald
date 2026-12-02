@@ -1,0 +1,226 @@
+name: Publish Release
+
+on:
+  push:
+    branches:
+      - production
+    paths:
+      - "package.json"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Override version (without v prefix, e.g. 1.2.0). Leave blank to read from package.json on production."
+        required: false
+        type: string
+
+jobs:
+  publish:
+    name: Tag, GitHub Release & Update Jira
+    runs-on: ubuntu-latest
+    # Jira is optional: Knoph Labs tracks this repo in Jira (MAP-NNN), but a fork
+    # or a contributor without the secrets should still get a clean release.
+    env:
+      HAS_JIRA: ${{ secrets.JIRA_API_TOKEN != '' }}
+
+    steps:
+      - name: Checkout production
+        uses: actions/checkout@v4
+        with:
+          ref: production
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Determine release version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+            echo "Using manually-supplied version: $VERSION"
+          else
+            VERSION=$(node -p "require('./package.json').version")
+            echo "Using package.json version: $VERSION"
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Check if tag already exists
+        id: check-tag
+        run: |
+          git fetch --tags
+          if git rev-parse "refs/tags/v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "Tag v${{ steps.version.outputs.version }} already exists — skipping publish"
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create GitHub release & tag
+        if: steps.check-tag.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            --title "v${{ steps.version.outputs.version }}" \
+            --generate-notes \
+            --target production
+
+      - name: Open back-merge PR into development
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          BRANCH="back-merge/v${{ steps.version.outputs.version }}"
+
+          # Skip if branch already exists — prior run already completed this step
+          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
+            echo "Branch $BRANCH already exists — skipping back-merge"
+            exit 0
+          fi
+
+          git fetch origin development
+          git checkout -b "$BRANCH" origin/development
+          git merge origin/production --no-edit
+          git push origin "$BRANCH"
+
+          PR_URL=$(gh pr create \
+            --base development \
+            --head "$BRANCH" \
+            --title "chore(MAP-0): back-merge v${{ steps.version.outputs.version }} into development" \
+            --body "Automated back-merge of \`production\` into \`development\` after release v${{ steps.version.outputs.version }}.")
+
+          # Enable auto-merge so it closes itself once CI passes
+          gh pr merge "$PR_URL" --auto --merge || \
+            echo "Auto-merge not enabled in repo settings — merge the PR manually: $PR_URL"
+
+      - name: Update Jira — create fix version & close Deploy issues
+        if: env.HAS_JIRA == 'true'
+        env:
+          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
+          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
+          JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          # Default the project key to MAP if the secret isn't set, so the
+          # workflow still works for the canonical mapvald Jira project.
+          PROJECT_KEY="${JIRA_PROJECT_KEY:-MAP}"
+          VERSION_NAME="v${VERSION}"
+          AUTH="${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}"
+          TMP=$(mktemp -d)
+          trap 'rm -rf -- "$TMP"' EXIT
+
+          echo "=== Getting ${PROJECT_KEY} project ID ==="
+          PROJECT_ID=$(curl -sf \
+            -u "$AUTH" \
+            -H "Accept: application/json" \
+            "${JIRA_BASE_URL}/rest/api/3/project/${PROJECT_KEY}" | jq -r '.id')
+          echo "Project ID: $PROJECT_ID"
+
+          echo "=== Creating fix version: ${VERSION_NAME} ==="
+          if ! curl -sf -X POST \
+            -u "$AUTH" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json" \
+            "${JIRA_BASE_URL}/rest/api/3/version" \
+            -d "{
+              \"name\": \"${VERSION_NAME}\",
+              \"projectId\": ${PROJECT_ID},
+              \"released\": true,
+              \"releaseDate\": \"$(date +%Y-%m-%d)\"
+            }" | jq '{id: .id, name: .name}'; then
+            echo "Note: version ${VERSION_NAME} may already exist — continuing"
+          fi
+
+          echo "=== Fetching all issues with status: Deploy (via /search/jql) ==="
+          ISSUE_KEYS=""
+          NEXT_TOKEN=""
+          PAGE_SIZE=100
+          while true; do
+            ARGS=(
+              -s
+              -o "$TMP/search.json"
+              -w '%{http_code}'
+              -u "$AUTH"
+              -H "Accept: application/json"
+              --get
+              --data-urlencode "jql=project=${PROJECT_KEY} AND status=\"Deploy\""
+              --data-urlencode 'fields=key'
+              --data-urlencode "maxResults=$PAGE_SIZE"
+            )
+            if [ -n "$NEXT_TOKEN" ]; then
+              ARGS+=(--data-urlencode "nextPageToken=$NEXT_TOKEN")
+            fi
+            HTTP_CODE=$(curl "${ARGS[@]}" "${JIRA_BASE_URL}/rest/api/3/search/jql")
+            if [ "$HTTP_CODE" -ge 400 ]; then
+              echo "ERROR: search failed (HTTP $HTTP_CODE)"
+              cat "$TMP/search.json"
+              exit 1
+            fi
+            PAGE_KEYS=$(jq -r '.issues[].key' "$TMP/search.json")
+            if [ -n "$PAGE_KEYS" ]; then
+              ISSUE_KEYS="${ISSUE_KEYS:+${ISSUE_KEYS}$'\n'}${PAGE_KEYS}"
+            fi
+            NEXT_TOKEN=$(jq -r '.nextPageToken // empty' "$TMP/search.json")
+            if [ -z "$NEXT_TOKEN" ]; then
+              break
+            fi
+          done
+
+          if [ -z "$ISSUE_KEYS" ]; then
+            echo "No issues found with status 'Deploy' — nothing to transition"
+            exit 0
+          fi
+
+          echo "Issues to process:"
+          echo "$ISSUE_KEYS"
+
+          echo "=== Finding transition that targets status 'Done' ==="
+          FIRST_ISSUE=$(echo "$ISSUE_KEYS" | head -1)
+          TRANSITIONS=$(curl -sf \
+            -u "$AUTH" \
+            -H "Accept: application/json" \
+            "${JIRA_BASE_URL}/rest/api/3/issue/${FIRST_ISSUE}/transitions")
+
+          TRANSITION_ID=$(echo "$TRANSITIONS" | jq -r '[.transitions[] | select(.to.name == "Done")] | .[0].id // empty')
+
+          if [ -z "$TRANSITION_ID" ]; then
+            echo "ERROR: no transition leading to status 'Done' on ${FIRST_ISSUE}"
+            echo "Available transitions:"
+            echo "$TRANSITIONS" | jq -r '.transitions[] | "  id=\(.id)  name=\(.name)  → to=\(.to.name)"'
+            exit 1
+          fi
+
+          TRANSITION_NAME=$(echo "$TRANSITIONS" | jq -r --arg id "$TRANSITION_ID" '.transitions[] | select(.id == $id) | .name')
+          echo "Transition: id=${TRANSITION_ID} name=\"${TRANSITION_NAME}\" → status=Done"
+
+          echo "=== Updating issues ==="
+          while IFS= read -r ISSUE_KEY; do
+            echo "Processing ${ISSUE_KEY}..."
+
+            # Set fix version
+            curl -sf -X PUT \
+              -u "$AUTH" \
+              -H "Content-Type: application/json" \
+              "${JIRA_BASE_URL}/rest/api/3/issue/${ISSUE_KEY}" \
+              -d "{\"update\": {\"fixVersions\": [{\"add\": {\"name\": \"${VERSION_NAME}\"}}]}}"
+
+            # Transition to Done
+            curl -sf -X POST \
+              -u "$AUTH" \
+              -H "Content-Type: application/json" \
+              "${JIRA_BASE_URL}/rest/api/3/issue/${ISSUE_KEY}/transitions" \
+              -d "{\"transition\": {\"id\": \"${TRANSITION_ID}\"}}"
+
+            echo "✓ ${ISSUE_KEY} — fixVersion: ${VERSION_NAME}, status: Done"
+          done <<< "$ISSUE_KEYS"
+
+          echo "=== Release complete ==="

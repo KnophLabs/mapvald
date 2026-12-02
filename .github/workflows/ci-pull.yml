@@ -1,0 +1,218 @@
+name: CI Pipeline for Pull Requests
+
+on:
+  pull_request:
+    branches:
+      - main
+      - development
+      # `release/**`, not a bare `release`: the filter is a glob against the BASE
+      # branch, and no branch is ever literally named `release` — they are
+      # `release/v2.1.0` and the like, which a bare `release` does not match. So
+      # this entry matched nothing, and a PR opened against an in-flight release
+      # branch (a hotfix, say) ran no CI at all, silently.
+      #
+      # The release PR itself is unaffected either way: release-create.yml opens
+      # `release/vX.Y.Z` -> `production`, and the base is what is filtered on.
+      - "release/**"
+      - production
+    # `ready_for_review` is load-bearing: nothing runs while a PR is a draft, so
+    # flipping it to "Ready for review" is the ONLY event that starts CI. Without
+    # this type the required `CI Gate` check would never appear on a PR that was
+    # opened as a draft, and it would be unmergeable.
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # TIER 1: The Gatekeepers (Runs first)
+  static-analysis:
+    name: Translation Validation, Lint & Typecheck
+    runs-on: ubuntu-latest
+    # Drafts run nothing at all. CodeRabbit still reviews them (.coderabbit.yaml
+    # sets `drafts: true`), so early feedback is unaffected — this only stops
+    # runner minutes being spent on work that is still being iterated on.
+    if: >-
+      !startsWith(github.head_ref, 'back-merge/') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Validate translations
+        run: npm run validate:translations
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npx vite build
+        env:
+          NODE_ENV: production
+
+  # TIER 2: Logic Validation (Runs only if Tier 1 passes)
+  component-tests:
+    name: Vitest Component
+    needs: static-analysis
+    runs-on: ubuntu-latest
+    # Skipped on DRAFT PRs — during draft iteration the Tier-1
+    # signal (translations / lint / typecheck / build) is enough.
+    if: >-
+      !startsWith(github.head_ref, 'back-merge/') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+
+      - name: Restore node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('package-lock.json') }}
+
+      - run: npm run test:component
+
+  # TIER 3: Full Playwright E2E suite (no backend: the app is local-only)
+  e2e-tests:
+    name: Playwright E2E Tests
+    needs: component-tests
+    runs-on: ubuntu-latest
+    # Runs on non-draft PRs (and manual dispatch); skipped on drafts + back-merges.
+    if: >-
+      !startsWith(github.head_ref, 'back-merge/') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    # Healthy suite finishes well under 30m, but a single early
+    # regression sends every retry through to its 30s timeout — the
+    # cascade can blow past the budget. 60m leaves enough headroom for
+    # a bad run to finish reporting without hiding the actual culprit.
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Restore node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('package-lock.json') }}
+
+      - name: Get Playwright version
+        id: pw-version
+        run: echo "version=$(npx playwright --version | awk '{print $2}')" >> $GITHUB_OUTPUT
+
+      - name: Cache Playwright browsers
+        id: cache-playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.pw-version.outputs.version }}-chromium
+
+      - name: Install Playwright browsers
+        if: steps.cache-playwright.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies
+        if: steps.cache-playwright.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Run E2E tests
+        run: npx playwright test --reporter=list,html,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results.json
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+      - name: Show failed tests
+        if: failure()
+        run: |
+          if [ -f playwright-results.json ]; then
+            echo "=== Failed Playwright Tests ==="
+            node -e "
+              const r = require('./playwright-results.json');
+              const failed = r.suites.flatMap(function walk(s) {
+                const tests = (s.specs || [])
+                  .filter(sp => sp.tests.some(t => t.results.some(r => r.status === 'failed' || r.status === 'timedOut')))
+                  .map(sp => ({
+                    title: [...(s.title ? [s.title] : []), sp.title].join(' > '),
+                    file: sp.file,
+                    line: sp.line,
+                    errors: sp.tests.flatMap(t => t.results.filter(r => r.status !== 'passed').map(r => r.error?.message || r.status))
+                  }));
+                const nested = (s.suites || []).flatMap(walk);
+                return [...tests, ...nested];
+              });
+              if (failed.length === 0) { console.log('No failed tests found in JSON report.'); process.exit(0); }
+              console.log(failed.length + ' test(s) failed:\n');
+              failed.forEach((f, i) => {
+                console.log((i+1) + '. ' + f.title);
+                console.log('   File: ' + f.file + ':' + f.line);
+                f.errors.forEach(e => console.log('   Error: ' + e.split('\n')[0]));
+                console.log('');
+              });
+            "
+          else
+            echo "No playwright-results.json found — check test runner output above."
+          fi
+
+      - name: Cancel workflow on failure
+        if: failure()
+        uses: andymckay/cancel-action@0.5
+
+  # GATE: Single required status check — passes immediately for back-merges
+  ci-gate:
+    name: CI Gate
+    runs-on: ubuntu-latest
+    needs: [static-analysis, component-tests, e2e-tests]
+    if: always()
+    steps:
+      - name: Evaluate CI result
+        run: |
+          if [[ "${{ github.head_ref }}" == back-merge/* ]]; then
+            echo "Back-merge from production — CI skipped, gate passing"
+            exit 0
+          fi
+
+          # Every tier is skipped on a draft, so the gate would pass by default
+          # anyway (no failures among skipped jobs). Say so out loud instead of
+          # relying on that, or a future reader reads a green tick as "tested".
+          if [[ "${{ github.event.pull_request.draft }}" == "true" ]]; then
+            echo "Draft PR — nothing ran. Mark it ready for review to run CI."
+            exit 0
+          fi
+
+          if [[ "${{ contains(needs.*.result, 'failure') }}" == "true" ]] || \
+             [[ "${{ contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "CI failed — one or more jobs did not pass"
+            exit 1
+          fi
+
+          echo "CI passed"

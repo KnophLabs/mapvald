@@ -1,0 +1,88 @@
+name: Publish Wiki
+
+# Publishes the contents of the wiki/ folder to the repository's GitHub Wiki.
+# The wiki/ folder is the single source of truth — pages edited directly in the
+# GitHub Wiki UI will be overwritten on the next sync.
+#
+# Implemented as an explicit clone → mirror → push, rather than a third-party
+# action, so the behaviour is fully transparent and auditable (the action we
+# previously used resolved its source path against its own directory and
+# emptied the wiki). See the "Wiki Publishing" wiki page (wiki/Wiki-Publishing.md) for the full runbook.
+#
+# One-time setup is required before this can run successfully:
+#   1. Enable the wiki: Settings → General → Features → Wikis.
+#   2. Create the first wiki page in the UI (any content) so the .wiki.git
+#      backend exists — you cannot push to a wiki that was never created.
+#   3. Ensure Actions can write: Settings → Actions → General →
+#      Workflow permissions → "Read and write permissions".
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "wiki/**"
+      - ".github/workflows/publish-wiki.yml"
+  workflow_dispatch:
+
+# Required so the auto-generated GITHUB_TOKEN can push to <repo>.wiki.git
+permissions:
+  contents: write
+
+# Avoid concurrent pushes to the wiki repo clobbering each other
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Sync wiki/ to GitHub Wiki
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Sync wiki/ to GitHub Wiki
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # Feed the token to git via GIT_ASKPASS so it never lands in the
+          # remote URL, .git/config, or any error output — only the (non-secret)
+          # username is in the URL; git asks the helper for the password.
+          ASKPASS="$(mktemp)"
+          printf '#!/bin/sh\nexec echo "$GH_TOKEN"\n' > "$ASKPASS"
+          chmod +x "$ASKPASS"
+          export GIT_ASKPASS="$ASKPASS"
+          export GIT_TERMINAL_PROMPT=0
+
+          WIKI_REMOTE="https://x-access-token@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          TMP="$(mktemp -d)"
+
+          # The wiki backend must already exist (one-time setup, step 2 above).
+          if ! git clone "$WIKI_REMOTE" "$TMP"; then
+            echo "::error::Could not clone the wiki repo. Has the wiki been enabled and given a first page? See the Wiki Publishing page (wiki/Wiki-Publishing.md)."
+            exit 1
+          fi
+
+          # Remember the wiki's default branch (GitHub wikis use 'master').
+          DEFAULT_BRANCH="$(git -C "$TMP" symbolic-ref --short HEAD 2>/dev/null || echo master)"
+
+          # Mirror wiki/ into the clone: copy our files in, delete anything no
+          # longer present, but never touch the wiki repo's own .git directory.
+          rsync -a --delete --exclude='.git' wiki/ "$TMP/"
+
+          cd "$TMP"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "No wiki changes to publish."
+            exit 0
+          fi
+
+          git commit -m "docs(wiki): sync from ${GITHUB_SHA}"
+          git push origin "HEAD:${DEFAULT_BRANCH}"
+          echo "Wiki published to ${DEFAULT_BRANCH}."

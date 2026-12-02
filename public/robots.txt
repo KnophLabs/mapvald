@@ -1,0 +1,13 @@
+# Mapvald — https://mapvald.com
+#
+# Everything public is crawlable. The app itself has no crawlable content (your
+# maps live only in your browser), so it is disallowed to keep it out of the index and to stop
+# crawlers burning requests on a client-rendered map viewer.
+
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /dashboard
+Disallow: /settings
+
+Sitemap: https://mapvald.com/sitemap.xml

@@ -1,0 +1,22 @@
+#!/bin/sh
+
+echo "🔍 Running pre-commit checks..."
+echo ""
+
+echo "✨ Checking Prettier formatting on staged files..."
+npx lint-staged || exit 1
+
+echo ""
+echo "🌐 Validating translations..."
+npm run validate:translations || exit 1
+
+echo ""
+echo "🧹 Running ESLint..."
+npm run lint || exit 1
+
+echo ""
+echo "🔎 Running TypeScript type check..."
+npm run typecheck || exit 1
+
+echo ""
+echo "✅ All pre-commit checks passed!"

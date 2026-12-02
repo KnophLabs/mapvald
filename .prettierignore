@@ -1,0 +1,14 @@
+node_modules
+dist
+.output
+.vinxi
+.tanstack
+.nitro
+pnpm-lock.yaml
+package-lock.json
+routeTree.gen.ts
+playwright-report
+test-results
+blob-report
+coverage
+eslint-report.html

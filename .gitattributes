@@ -1,0 +1,17 @@
+# Normalise text to LF in the repo AND in every working copy. Prettier enforces
+# LF, so without this a Windows checkout (core.autocrlf=true) turns every file
+# CRLF and the pre-commit format check fails on files nobody touched.
+* text=auto eol=lf
+
+# Treat binary fixtures/assets as binary so Git never applies CRLF/LF
+# conversion (which would corrupt PDF byte offsets, images, fonts).
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary

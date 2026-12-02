@@ -1,0 +1,118 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Mapvald
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please fill out the details below so we can investigate.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: A clear and concise description of the bug.
+      placeholder: Describe what went wrong...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: How can we reproduce this behavior?
+      placeholder: |
+        1. Go to '...'
+        2. Click on '...'
+        3. Upload '...'
+        4. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen?
+      placeholder: I expected...
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+      description: What actually happened?
+      placeholder: Instead, what happened was...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: How severe is this bug?
+      options:
+        - Critical - App crashes or data loss
+        - High - Major feature broken, no workaround
+        - Medium - Feature broken but has workaround
+        - Low - Minor visual or cosmetic issue
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      description: Which part of the app is affected?
+      options:
+        - Map viewer / Leaflet overlay
+        - PDF upload / georeference parsing
+        - GPS / location tracking
+        - Local map storage (IndexedDB)
+        - Authentication / Login
+        - Settings / Profile
+        - Navigation / AppShell
+        - Landing / info pages
+        - PWA / Install prompt
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser / Platform
+      description: Where did you hit this?
+      multiple: true
+      options:
+        - Chrome (desktop)
+        - Firefox (desktop)
+        - Safari (desktop)
+        - Edge (desktop)
+        - Mobile Safari (iOS)
+        - Chrome Mobile (Android)
+        - Installed PWA (iOS)
+        - Installed PWA (Android)
+        - Other
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots / Logs
+      description: Add screenshots or console logs if relevant. Drag and drop images here.
+      placeholder: Paste screenshots or error logs here...
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: File size, source of the PDF, etc.
+      placeholder: The PDF is ~80 MB from Kartverket...
+    validations:
+      required: false

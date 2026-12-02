@@ -1,0 +1,30 @@
+#!/bin/sh
+
+commit_msg_file="$1"
+commit_msg=$(cat "$commit_msg_file")
+
+# Allow merge / revert commits
+if echo "$commit_msg" | head -n 1 | grep -qE "^(Merge|Revert)"; then
+  exit 0
+fi
+
+# Format: <type>[(scope)][!]: <description>
+# The scope is optional. Knoph Labs uses its Jira key (MAP-NNN) there for
+# in-company work; contributors can use any short scope, or none at all.
+pattern='^(feat|fix|chore|docs|style|refactor|perf|test|build|ci|revert)(\([A-Za-z0-9._/-]+\))?!?: .+'
+
+if ! echo "$commit_msg" | head -n 1 | grep -qE "$pattern"; then
+  echo "❌ Commit message format invalid."
+  echo ""
+  echo "Required format: <type>[(scope)][!]: <description>"
+  echo ""
+  echo "Allowed types: feat, fix, chore, docs, style, refactor, perf, test, build, ci, revert"
+  echo "The scope is optional. Use ! before the colon for breaking changes."
+  echo ""
+  echo "Examples:"
+  echo "  feat: add GPX export"
+  echo "  fix(gps): keep the position marker on iOS"
+  echo "  feat(MAP-12): add GPX export"
+  echo "  refactor(MAP-1)!: drop the legacy storage path"
+  exit 1
+fi

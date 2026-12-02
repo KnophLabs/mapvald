@@ -1,0 +1,185 @@
+# CodeRabbit configuration — Mapvald (MAP-21, MAP-24)
+#
+# Three things this file is for.
+#
+# 1. Review drafts. Work here ships through draft PRs and stays that way through
+#    the whole build, so CodeRabbit's default of skipping drafts means the review
+#    lands only at the end, when acting on it is most expensive.
+#
+# 2. Review only what is worth reviewing — pull requests into `development`, and
+#    nothing else. See the note on `base_branches` below.
+#
+# 3. Teach it this repo. The standards already exist in
+#    .github/copilot-instructions.md and
+#    .github/instructions/AI_Guidelines.instructions.md; CodeRabbit reads neither
+#    on its own. The path_instructions below are lifted from those files rather
+#    than invented, so there is one set of rules and this is a projection of it —
+#    if they disagree, .github/copilot-instructions.md wins and this file is
+#    wrong. Where the guidelines have drifted from the code, this file follows
+#    the code and says so.
+#
+# Schema: https://coderabbit.ai/integrations/schema.v2.json
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: en-GB
+
+tone_instructions: >-
+  Be direct and concrete. Say what breaks and under what input, not that
+  something "could be improved". Skip praise. If a finding is a matter of taste
+  rather than correctness, say so plainly so it can be dismissed quickly.
+
+reviews:
+  profile: chill
+  # Comments, never a blocking "changes requested" — a bot should not gate a
+  # human's merge.
+  request_changes_workflow: false
+  high_level_summary: true
+  review_status: true
+  poem: false
+  collapse_walkthrough: false
+
+  auto_review:
+    enabled: true
+    # The whole point of this file. Work here happens on drafts.
+    drafts: true
+    # Review only pull requests whose BASE is `development`.
+    #
+    # `development` is where code is actually written, so it is the one place a
+    # review changes the outcome. This list previously also carried `production`
+    # and `release/.*`, which meant the release train got reviewed a second time:
+    # `release/vX.Y.Z -> production` carries a whole sprint of already-reviewed
+    # commits and produced a review nobody reads. Dropping those two entries is
+    # what turns that off.
+    #
+    # Two things to know before editing this list:
+    #
+    # 1. `base_branches` EXTENDS the repository default branch, it does not
+    #    replace it. The default branch is always reviewed. Here that branch IS
+    #    `development`, so this single entry is really documentation of the
+    #    default — removing it would change nothing.
+    # 2. It filters on the BASE branch only. There is no head-branch selector, so
+    #    it cannot exclude `back-merge/*` — those target `development` and are
+    #    still reviewed, unlike in `ci-pull.yml`, which skips them via
+    #    `github.head_ref`. If back-merge reviews become a nuisance, the
+    #    supported lever is a per-PR skip (a `reviews.labels` exclusion against
+    #    the `back-merge` label from `.github/pr-labeler.yml`, or `@coderabbitai
+    #    ignore`), not this list.
+    base_branches:
+      - development
+
+  # Generated, vendored or build output. Reviewing them produces noise about code
+  # no human wrote and nobody will edit by hand.
+  path_filters:
+    - "!src/routeTree.gen.ts"
+    - "!src/components/ui/**"
+    - "!package-lock.json"
+    - "!dist/**"
+    - "!playwright-report/**"
+    - "!test-results/**"
+
+  path_instructions:
+    - path: "src/**/*.{ts,tsx}"
+      instructions: >-
+        Enforce the non-negotiables from .github/copilot-instructions.md and
+        .github/instructions/AI_Guidelines.instructions.md:
+
+        (1) Never `any` — use a declared interface/type, generics, or `unknown`
+        plus narrowing.
+        (2) Arrow functions only, never `function` declarations, and always an
+        explicit return type on exported functions and components. Components in
+        this repo return `ReactElement` (imported from `react`), not a bare
+        `JSX.Element`.
+        (3) Prefer `undefined` over `null` in application state. Browser and
+        library APIs that return `null` are converted with `?? undefined` at the
+        call site.
+        (4) Enums over inline string unions for closed sets. Cross-cutting enums
+        live in `src/types/` rather than being compared against string literals.
+        (5) Block comments `/* */` only, never `//`. Comments should explain
+        *why*, not restate the code.
+        (6) Optional properties in interfaces use `?`, not `| undefined`. In
+        state and locals the explicit `| undefined` union is the idiom.
+        (7) Avoid single-letter names.
+        (8) `logger` from `@/lib/logger`, never a raw `console.*`. The signature
+        is `logger.error(message, error, context)` — the error is the SECOND
+        argument and extra fields go in `context`.
+        (9) `src/routeTree.gen.ts` is generated and excluded by path_filters
+        above, so you will not see it in a diff.
+        (10) Mapvald has no backend: no server functions, no database client, no
+        accounts. User data lives only in IndexedDB (`src/lib/mapStore.ts`).
+        Flag any change that sends user maps, positions or tracks off the device,
+        or that adds a server-side data store, as an architecture change that
+        needs an explicit decision.
+
+    - path: "src/**/*.tsx"
+      instructions: >-
+        In addition to the TypeScript rules:
+
+        (1) Every user-facing string must be an i18n `t()` key that exists in
+        BOTH `src/locales/en.json` and `src/locales/nb.json`. A hardcoded string
+        is a defect, and so is a key added to only one locale — `npm run
+        validate:translations` is the gate.
+        (2) New components must be dark-mode compatible. Drive colour from theme
+        tokens (`bg-background`, `text-foreground`, `text-muted-foreground`,
+        `border`, `bg-primary/10`) rather than hardcoded `white`, `#fff` or fixed
+        pale HSL values.
+        (3) Every wrapper, card, dialog container and important input gets a
+        stable `id` — PascalCase for containers, kebab-case for individual
+        controls. Assertion targets use `data-testid`.
+        (4) Loading states need a skeleton that mirrors the real layout, not a
+        bare spinner.
+        (5) User-facing feedback goes through `sonner`'s `toast(...)`.
+        (6) `src/components/ui/**` is shadcn/ui output and is excluded by
+        path_filters, so it will not appear in a diff. Flag a feature component
+        that reimplements a primitive instead of importing it.
+
+    - path: "**/*.test.{ts,tsx}"
+      instructions: >-
+        (1) A test must be able to fail. Flag assertions that hold regardless of
+        the behaviour under test — a mocked callback invoked directly, an
+        `expect` on a value the test itself just set, or a guard against a
+        condition the setup makes impossible.
+        (2) Test names should state the behaviour and, where it is not obvious,
+        the comment should say what breaks without it.
+        (3) No `any`, including in test files — they are held to the same
+        typecheck bar.
+        (4) Avoid wall-clock and timezone dependence; derive fixed instants
+        rather than pinning literal times.
+        (5) Component tests are co-located next to the code they cover and query
+        by accessible role/label first, `data-testid` second. A component created
+        or edited without a matching test is incomplete.
+        (6) Module state leaks between cases — a module read at import time (e.g.
+        `analytics.ts` and `VITE_GA_MEASUREMENT_ID`) needs `vi.resetModules()`
+        plus a fresh import, and spies need restoring in `afterEach`.
+
+    - path: "tests/e2e/**/*.ts"
+      instructions: >-
+        (1) Playwright runs `workers: 1` with `fullyParallel: false`. Each test
+        gets a fresh browser context, so IndexedDB starts empty.
+        (2) Prefer asserting persisted state (the map survives a reload) over the
+        widget that was just clicked, so a test is about persistence rather than
+        React state.
+        (3) Watch for tests that pass by absence: a spec whose subject never
+        renders will happily assert "not visible" forever. A consent/analytics
+        spec that asserts "no GA request" must first prove GA *can* fire.
+        (4) Page objects belong in `tests/e2e/helpers/page-objects/`.
+
+    - path: "wiki/**/*.md"
+      instructions: >-
+        The `wiki/` folder is the single source of truth for documentation and is
+        auto-published to the GitHub Wiki. A change that alters behaviour and
+        leaves the matching page stale is not finished. Check the page does not
+        now contradict itself or another page, and that named files, functions,
+        commands and env vars still exist. Every code fence needs a language
+        (MD040) — a bare fence renders without highlighting on the published
+        wiki; use `text` for directory trees and console output. New pages must
+        be linked from `wiki/_Sidebar.md`.
+
+    - path: "{README.md,src/routes/README.md,.github/**/*.md}"
+      instructions: >-
+        Supporting documentation. Keep it consistent with `wiki/`, which is the
+        source of truth. Note the `.github/` guideline files have known drift
+        from the code — flag a change that deepens the drift, and prefer
+        correcting them.
+
+chat:
+  auto_reply: true
