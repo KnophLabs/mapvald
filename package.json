@@ -1,6 +1,6 @@
 {
   "name": "mapvald",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Georeferenced PDF maps on a live GPS map — local-first, offline, open source.",
   "license": "MIT",
   "repository": {
