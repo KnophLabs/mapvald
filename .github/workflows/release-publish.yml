@@ -18,12 +18,8 @@ on:
 
 jobs:
   publish:
-    name: Tag, GitHub Release & Update Jira
+    name: Tag, GitHub Release & Back-merge
     runs-on: ubuntu-latest
-    # Jira is optional: Knoph Labs tracks this repo in Jira (MAP-NNN), but a fork
-    # or a contributor without the secrets should still get a clean release.
-    env:
-      HAS_JIRA: ${{ secrets.JIRA_API_TOKEN != '' }}
 
     steps:
       - name: Checkout production
@@ -73,9 +69,9 @@ jobs:
             --generate-notes \
             --target production
 
-      # The PR is opened with RELEASE_TOKEN, so it needs the maintainer to merge
-      # it (main is protected and requires a code-owner review). CI Gate passes
-      # straight away for `back-merge/*` heads — see ci-pull.yml.
+      # The PR is opened with RELEASE_TOKEN, so it runs CI and needs the
+      # maintainer to merge it (main is protected and requires a code-owner
+      # review). It is never auto-merged.
       - name: Open back-merge PR into main
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
@@ -86,10 +82,12 @@ jobs:
 
           BRANCH="back-merge/v${VERSION}"
 
-          # Skip if the branch already exists — a prior run already did this step
+          # Fail rather than skip if the branch already exists: this run did not
+          # create it, so nothing says what it contains. Delete it (after checking
+          # it) and re-run, or back-merge by hand.
           if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null 2>&1; then
-            echo "Branch $BRANCH already exists — skipping back-merge"
-            exit 0
+            echo "::error::Branch $BRANCH already exists — not reusing it. Delete it and re-run this workflow."
+            exit 1
           fi
 
           git fetch origin main
@@ -103,132 +101,4 @@ jobs:
             --title "chore(release): back-merge v${VERSION} into main" \
             --body "Automated back-merge of \`production\` into \`main\` after release v${VERSION}. Merge with a **merge commit**.")
 
-          # Auto-merge closes it once its checks and review are satisfied, when
-          # the repo allows auto-merge; otherwise merge it by hand.
-          gh pr merge "$PR_URL" --auto --merge || \
-            echo "Auto-merge not enabled in repo settings — merge the PR manually: $PR_URL"
-
-      - name: Update Jira — create fix version & close Deploy issues
-        if: env.HAS_JIRA == 'true' && steps.check-tag.outputs.exists == 'false'
-        env:
-          JIRA_BASE_URL: ${{ secrets.JIRA_BASE_URL }}
-          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
-          JIRA_API_TOKEN: ${{ secrets.JIRA_API_TOKEN }}
-          JIRA_PROJECT_KEY: ${{ secrets.JIRA_PROJECT_KEY }}
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          # Default the project key to MAP if the secret isn't set, so the
-          # workflow still works for the canonical mapvald Jira project.
-          PROJECT_KEY="${JIRA_PROJECT_KEY:-MAP}"
-          VERSION_NAME="v${VERSION}"
-          AUTH="${JIRA_USER_EMAIL}:${JIRA_API_TOKEN}"
-          TMP=$(mktemp -d)
-          trap 'rm -rf -- "$TMP"' EXIT
-
-          echo "=== Getting ${PROJECT_KEY} project ID ==="
-          PROJECT_ID=$(curl -sf \
-            -u "$AUTH" \
-            -H "Accept: application/json" \
-            "${JIRA_BASE_URL}/rest/api/3/project/${PROJECT_KEY}" | jq -r '.id')
-          echo "Project ID: $PROJECT_ID"
-
-          echo "=== Creating fix version: ${VERSION_NAME} ==="
-          if ! curl -sf -X POST \
-            -u "$AUTH" \
-            -H "Content-Type: application/json" \
-            -H "Accept: application/json" \
-            "${JIRA_BASE_URL}/rest/api/3/version" \
-            -d "{
-              \"name\": \"${VERSION_NAME}\",
-              \"projectId\": ${PROJECT_ID},
-              \"released\": true,
-              \"releaseDate\": \"$(date +%Y-%m-%d)\"
-            }" | jq '{id: .id, name: .name}'; then
-            echo "Note: version ${VERSION_NAME} may already exist — continuing"
-          fi
-
-          echo "=== Fetching all issues with status: Deploy (via /search/jql) ==="
-          ISSUE_KEYS=""
-          NEXT_TOKEN=""
-          PAGE_SIZE=100
-          while true; do
-            ARGS=(
-              -s
-              -o "$TMP/search.json"
-              -w '%{http_code}'
-              -u "$AUTH"
-              -H "Accept: application/json"
-              --get
-              --data-urlencode "jql=project=${PROJECT_KEY} AND status=\"Deploy\""
-              --data-urlencode 'fields=key'
-              --data-urlencode "maxResults=$PAGE_SIZE"
-            )
-            if [ -n "$NEXT_TOKEN" ]; then
-              ARGS+=(--data-urlencode "nextPageToken=$NEXT_TOKEN")
-            fi
-            HTTP_CODE=$(curl "${ARGS[@]}" "${JIRA_BASE_URL}/rest/api/3/search/jql")
-            if [ "$HTTP_CODE" -ge 400 ]; then
-              echo "ERROR: search failed (HTTP $HTTP_CODE)"
-              cat "$TMP/search.json"
-              exit 1
-            fi
-            PAGE_KEYS=$(jq -r '.issues[].key' "$TMP/search.json")
-            if [ -n "$PAGE_KEYS" ]; then
-              ISSUE_KEYS="${ISSUE_KEYS:+${ISSUE_KEYS}$'\n'}${PAGE_KEYS}"
-            fi
-            NEXT_TOKEN=$(jq -r '.nextPageToken // empty' "$TMP/search.json")
-            if [ -z "$NEXT_TOKEN" ]; then
-              break
-            fi
-          done
-
-          if [ -z "$ISSUE_KEYS" ]; then
-            echo "No issues found with status 'Deploy' — nothing to transition"
-            exit 0
-          fi
-
-          echo "Issues to process:"
-          echo "$ISSUE_KEYS"
-
-          echo "=== Finding transition that targets status 'Done' ==="
-          FIRST_ISSUE=$(echo "$ISSUE_KEYS" | head -1)
-          TRANSITIONS=$(curl -sf \
-            -u "$AUTH" \
-            -H "Accept: application/json" \
-            "${JIRA_BASE_URL}/rest/api/3/issue/${FIRST_ISSUE}/transitions")
-
-          TRANSITION_ID=$(echo "$TRANSITIONS" | jq -r '[.transitions[] | select(.to.name == "Done")] | .[0].id // empty')
-
-          if [ -z "$TRANSITION_ID" ]; then
-            echo "ERROR: no transition leading to status 'Done' on ${FIRST_ISSUE}"
-            echo "Available transitions:"
-            echo "$TRANSITIONS" | jq -r '.transitions[] | "  id=\(.id)  name=\(.name)  → to=\(.to.name)"'
-            exit 1
-          fi
-
-          TRANSITION_NAME=$(echo "$TRANSITIONS" | jq -r --arg id "$TRANSITION_ID" '.transitions[] | select(.id == $id) | .name')
-          echo "Transition: id=${TRANSITION_ID} name=\"${TRANSITION_NAME}\" → status=Done"
-
-          echo "=== Updating issues ==="
-          while IFS= read -r ISSUE_KEY; do
-            echo "Processing ${ISSUE_KEY}..."
-
-            # Set fix version
-            curl -sf -X PUT \
-              -u "$AUTH" \
-              -H "Content-Type: application/json" \
-              "${JIRA_BASE_URL}/rest/api/3/issue/${ISSUE_KEY}" \
-              -d "{\"update\": {\"fixVersions\": [{\"add\": {\"name\": \"${VERSION_NAME}\"}}]}}"
-
-            # Transition to Done
-            curl -sf -X POST \
-              -u "$AUTH" \
-              -H "Content-Type: application/json" \
-              "${JIRA_BASE_URL}/rest/api/3/issue/${ISSUE_KEY}/transitions" \
-              -d "{\"transition\": {\"id\": \"${TRANSITION_ID}\"}}"
-
-            echo "✓ ${ISSUE_KEY} — fixVersion: ${VERSION_NAME}, status: Done"
-          done <<< "$ISSUE_KEYS"
-
-          echo "=== Release complete ==="
+          echo "Back-merge PR opened: $PR_URL"

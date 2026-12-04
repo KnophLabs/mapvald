@@ -162,5 +162,19 @@
     "aboutTitle": "About Mapvald",
     "aboutBody": "Mapvald has no accounts and no servers that hold your data — your maps stay in this browser on this device. It is free and open source under the MIT License.",
     "viewSource": "View the source on GitHub"
+  },
+  "companion": {
+    "title": "Also from Knoph Labs",
+    "intro": "Mapvald is made by Knoph Labs, a small studio in Norway. This is what else we make.",
+    "opensInNewTab": "opens in a new tab",
+    "matepoints": {
+      "body": "Chores become points, levels and a shared leaderboard, so everyone in the household can see who did what.",
+      "highlights": {
+        "audience": "For families, couples and flatshares",
+        "leaderboard": "A weekly leaderboard keeps it fair",
+        "free": "Free to start, installs as an app"
+      },
+      "screenshotAlt": "The MatePoints leaderboard, with this week's top three on a podium"
+    }
   }
 }

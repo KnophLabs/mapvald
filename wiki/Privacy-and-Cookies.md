@@ -1,6 +1,6 @@
 # Privacy and Cookies
 
-The authoritative document is the [privacy policy](https://mapvald.com/privacy).
+The authoritative document is the [privacy policy](https://mapvald.app/privacy).
 This page is the plain-language summary plus the developer-relevant detail.
 
 ## Your maps stay on your device
