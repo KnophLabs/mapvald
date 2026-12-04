@@ -43,6 +43,13 @@ playwright/.auth/
 eslint-report.html
 
 
+# Test maps: only the generated and hand-made fixtures are committed. A real
+# GeoPDF is usually licensed and must never land in this public repository.
+tests/maps/*.pdf
+!tests/maps/synthetic-geopdf.pdf
+!tests/maps/plain.pdf
+!tests/maps/corrupt.pdf
+
 # AI / workspace (per-developer)
 # Ignore personal .claude files but track shared project skills.
 .claude/*
