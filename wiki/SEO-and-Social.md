@@ -104,6 +104,93 @@ a promo shot.
 **Re-run it after** changing the headline copy, the brand colours, or anything
 that visibly changes the map screen.
 
+## The domain
+
+The site lives at **<https://mapvald.app>** (it moved from `mapvald.com`).
+`SITE_ORIGIN` in `src/lib/seo.ts` drives canonicals, `og:url` and the JSON-LD;
+`public/robots.txt`, `public/sitemap.xml` and the URL drawn into
+`og-image.png` follow it. Moving domain again means changing all of those and
+re-running `npm run generate:og`.
+
+The parts that live outside the repo, and that a move needs as well:
+
+- a path-preserving **301** from the old host in Cloudflare (Redirect Rules),
+- Google Search Console's **Change of Address** from the old property,
+- the web-stream URL in the GA4 property.
+
+## Links to sibling products
+
+The landing page ends with an **"Also from Knoph Labs"** section
+(`src/components/landing/CompanionSection/`) that links to other Knoph Labs
+products — today [MatePoints](https://matepoints.app).
+
+Each product gets one card: its logo and name, a one-line description, three
+short highlights, the host it links to, and a real screenshot of the product in
+a phone frame, cropped by the card's bottom edge. On desktop the screenshot sits
+to the right of the text; on a phone it stacks below it. An intro line under
+the heading says why a map app links to a chore app at all: same maker.
+
+Choices worth keeping when you touch it:
+
+- **Landing page only.** One contextual link from the homepage is a useful
+  reference; the same link in every page's footer reads as a link scheme
+  between sites that share an owner.
+- **The product name is the only link.** The `<a>` wraps just the name inside
+  the card's `<h3>`, and its `::after` is stretched over the card
+  (`after:absolute after:inset-0`), so the whole card is still one tap target.
+  Wrapping the whole card in the `<a>` would make the description, host and alt
+  text all part of the anchor text and dilute what a crawler reads the link to
+  be about. There is no `aria-label`; the one-liner and the "opens in a new
+  tab" hint reach screen readers through `aria-describedby`.
+- **Server-rendered.** The section is not inside `<ClientOnly>`, so the link is
+  in the HTML the Worker sends. `tests/e2e/01-smoke.spec.ts` checks the raw
+  HTML for `<a href="https://matepoints.app/?utm_source=mapvald…">MatePoints</a>`.
+- **A followed link** (`rel="noopener noreferrer"`, no `nofollow`), carrying
+  `utm_source=mapvald&utm_medium=referral` so the other product's analytics can
+  attribute the visit.
+- **Self-hosted assets** in `public/brands/`. Hotlinking would be a request to a
+  third-party host on page load, which the privacy promise rules out.
+- **One screenshot per theme**, each a `<picture>` with AVIF and a WebP
+  fallback. The copy for the other theme is `display: none` and
+  `loading="lazy"`, so the browser never fetches it — a visitor downloads one
+  image of about 28 KB. The screenshot has translated alt text, because it shows
+  what the product is.
+- **The JSON-LD publisher** points at `https://knophlabs.no`, not at
+  `SITE_ORIGIN`. That is what lets a search engine tie Mapvald and MatePoints to
+  the same company.
+
+To add a product, add an entry to `COMPANION_PROJECTS` in
+`CompanionSection/companionProjects.ts`, put its logo and its light and dark
+screenshots in `public/brands/`, and add its keys (`body`, three `highlights`,
+`screenshotAlt`) under `companion.<slug>` in both `en.json` and `nb.json`:
+
+```ts
+{
+  slug: "example",
+  name: "Example",
+  href: `https://example.app/?${REFERRAL_QUERY}`,
+  host: "example.app",
+  logoSrc: "/brands/example.svg",
+  bodyKey: "companion.example.body",
+  highlightKeys: [
+    "companion.example.highlights.one",
+    "companion.example.highlights.two",
+    "companion.example.highlights.three",
+  ],
+  screenshot: {
+    light: { avif: "/brands/example/home-light.avif", webp: "/brands/example/home-light.webp" },
+    dark: { avif: "/brands/example/home-dark.avif", webp: "/brands/example/home-dark.webp" },
+    width: 780,
+    height: 1688,
+    altKey: "companion.example.screenshotAlt",
+  },
+},
+```
+
+The frame shows the top of the screenshot only, so pick one whose most telling
+part is near the top. MatePoints uses its leaderboard, copied from
+`matepoints/public/landing/`.
+
 ## Verifying a change
 
 Platforms cache aggressively, so check with the debuggers rather than by

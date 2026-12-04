@@ -19,7 +19,7 @@ const EnContent = (): React.ReactElement => (
   <>
     <p className="text-sm text-muted-foreground">Last updated: 2 December 2026</p>
     <p>
-      These terms govern your use of the Mapvald web app hosted at mapvald.com by Knoph Labs AS
+      These terms govern your use of the Mapvald web app hosted at mapvald.app by Knoph Labs AS
       (org. no. 937 285 124), Norway. By using it you agree to these terms.
     </p>
     <h2 className="font-display text-xl font-semibold mt-8">1. The service</h2>
@@ -86,7 +86,7 @@ const NbContent = (): React.ReactElement => (
   <>
     <p className="text-sm text-muted-foreground">Sist oppdatert: 2. desember 2026</p>
     <p>
-      Disse vilkårene regulerer bruken av Mapvald-nettappen på mapvald.com, driftet av Knoph Labs AS
+      Disse vilkårene regulerer bruken av Mapvald-nettappen på mapvald.app, driftet av Knoph Labs AS
       (org.nr. 937 285 124), Norge. Ved å bruke den godtar du disse vilkårene.
     </p>
     <h2 className="font-display text-xl font-semibold mt-8">1. Tjenesten</h2>

@@ -22,14 +22,14 @@ const contentOf = (
 
 describe("canonicalUrl", () => {
   it("keeps the root as a bare slash", () => {
-    expect(canonicalUrl("/")).toBe("https://mapvald.com/");
+    expect(canonicalUrl("/")).toBe("https://mapvald.app/");
   });
 
   /* A page reachable at both /how-it-works and /how-it-works/ would otherwise compete
    * with itself in the index. */
   it("normalises a trailing slash away", () => {
     expect(canonicalUrl("/how-it-works")).toBe(canonicalUrl("/how-it-works/"));
-    expect(canonicalUrl("/how-it-works/")).toBe("https://mapvald.com/how-it-works");
+    expect(canonicalUrl("/how-it-works/")).toBe("https://mapvald.app/how-it-works");
   });
 
   it("is always absolute", () => {
@@ -49,7 +49,7 @@ describe("pageSeo", () => {
   it("emits a title, description and canonical", () => {
     expect(page.meta.find((m) => m.title)?.title).toBe("How it works — Mapvald");
     expect(contentOf(page.meta, "description")).toBe("Free forever on one device.");
-    expect(page.links).toEqual([{ rel: "canonical", href: "https://mapvald.com/how-it-works" }]);
+    expect(page.links).toEqual([{ rel: "canonical", href: "https://mapvald.app/how-it-works" }]);
   });
 
   it("mirrors the description into both og and twitter", () => {
@@ -58,7 +58,7 @@ describe("pageSeo", () => {
   });
 
   it("points og:url at the canonical", () => {
-    expect(contentOf(page.meta, "og:url")).toBe("https://mapvald.com/how-it-works");
+    expect(contentOf(page.meta, "og:url")).toBe("https://mapvald.app/how-it-works");
   });
 
   it("lets a page use a shorter social headline", () => {
@@ -145,6 +145,17 @@ describe("structured data", () => {
   it("references the real origin and the social image", () => {
     expect(parsed.url).toBe(SITE_ORIGIN);
     expect(parsed.image).toBe(OG_IMAGE_URL);
+  });
+
+  it("names Knoph Labs with the company's own site, not the product's", () => {
+    /* The publisher URL is what ties Mapvald and MatePoints to one entity;
+     * pointing it at SITE_ORIGIN made the company indistinguishable from the
+     * product. */
+    expect(parsed.publisher).toEqual({
+      "@type": "Organization",
+      name: "Knoph Labs AS",
+      url: "https://knophlabs.no",
+    });
   });
 
   it("declares the free tier as a machine-readable offer", () => {
