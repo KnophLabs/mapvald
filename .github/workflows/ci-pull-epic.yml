@@ -17,7 +17,7 @@ jobs:
   # TIER 1: Static checks
   static-analysis:
     name: Translation Validation, Lint & Typecheck
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # same image as ci-pull.yml — see the note there
     if: >-
       github.event_name != 'pull_request' || github.event.pull_request.draft == false
     steps:
@@ -39,7 +39,7 @@ jobs:
   component-tests:
     name: Vitest Component
     needs: static-analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # same image as ci-pull.yml — see the note there
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

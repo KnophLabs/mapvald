@@ -162,5 +162,19 @@
     "aboutTitle": "Om Mapvald",
     "aboutBody": "Mapvald har ingen kontoer og ingen servere som tar vare på dataene dine — kartene ligger i denne nettleseren på denne enheten. Den er gratis og åpen kildekode under MIT-lisensen.",
     "viewSource": "Se kildekoden på GitHub"
+  },
+  "companion": {
+    "title": "Også fra Knoph Labs",
+    "intro": "Mapvald er laget av Knoph Labs, et lite studio i Norge. Dette er det andre vi lager.",
+    "opensInNewTab": "åpnes i ny fane",
+    "matepoints": {
+      "body": "Husarbeid blir til poeng, nivåer og en felles toppliste, så alle i husstanden ser hvem som gjorde hva.",
+      "highlights": {
+        "audience": "For familier, par og kollektiv",
+        "leaderboard": "En ukentlig toppliste holder det rettferdig",
+        "free": "Gratis å starte, installeres som en app"
+      },
+      "screenshotAlt": "Topplisten i MatePoints, med ukens tre beste på en pall"
+    }
   }
 }

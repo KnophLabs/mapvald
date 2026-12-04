@@ -5,7 +5,7 @@ position on it. This page takes you from nothing to a working map in the field.
 
 ## 1. Open or install the app
 
-Mapvald runs at **[mapvald.com](https://mapvald.com)** in any modern browser —
+Mapvald runs at **[mapvald.app](https://mapvald.app)** in any modern browser —
 no account, no sign-up, nothing to pay. Mapvald is open source and every feature
 is available to everyone.
 

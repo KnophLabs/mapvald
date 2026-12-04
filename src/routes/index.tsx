@@ -9,6 +9,7 @@ import { InstallSection } from "../components/landing/InstallSection";
 import { ClientOnly } from "../components/ClientOnly";
 import { Wordmark } from "../components/Wordmark";
 import { SiteFooter } from "../components/landing/SiteFooter";
+import { CompanionSection } from "../components/landing/CompanionSection";
 import { detectStandalone } from "../hooks/usePwaInstall";
 
 const Index = (): React.ReactElement => {
@@ -36,6 +37,7 @@ const Index = (): React.ReactElement => {
       <ClientOnly>
         <InstallSection />
       </ClientOnly>
+      <CompanionSection />
       <SiteFooter />
     </div>
   );
