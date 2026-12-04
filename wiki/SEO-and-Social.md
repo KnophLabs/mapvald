@@ -83,7 +83,7 @@ npm run generate:social
 which runs:
 
 1. **`scripts/capture-app-shot.ts`** → `public/social/app-map.png`. Drives the
-   actual application: uploads the committed Vestfjorden GeoPDF fixture through
+   actual application: uploads the committed synthetic GeoPDF fixture through
    the normal upload flow, opens it in the viewer, waits for Leaflet's tiles, and
    photographs a portrait phone viewport at 2× density.
 2. **`scripts/generate-og-image.ts`** → `public/og-image.png`. Renders an HTML
@@ -98,8 +98,13 @@ breaks, the generator fails instead of quietly reshipping a stale image.
 
 The fixture is uploaded under a copied, human-readable file name — the map's
 display name is derived from the file name, and
-`2026-01-09_(U)_GeoPDF_Vestfjorden_Water_Map` is accurate for a test and ugly in
-a promo shot.
+`synthetic-geopdf` is accurate for a test and ugly in a promo shot.
+
+The fixture is a generated test sheet, not a real map (see
+[Testing](Testing.md#fixtures)), so a fresh capture shows a plain coloured sheet
+over the OpenStreetMap basemap. For a nicer promo, point `FIXTURE` in the script
+at a map you are licensed to publish **locally** — `tests/maps/*.pdf` is
+git-ignored so it cannot be committed by accident — and commit only the PNGs.
 
 **Re-run it after** changing the headline copy, the brand colours, or anything
 that visibly changes the map screen.
