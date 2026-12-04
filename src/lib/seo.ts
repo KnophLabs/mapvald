@@ -8,7 +8,7 @@
  * `scripts/generate-sitemap.ts` imports PUBLIC_ROUTES from here too, so the
  * sitemap and the routes cannot drift apart. `src/lib/seo.test.ts` pins both. */
 
-export const SITE_ORIGIN = "https://mapvald.com";
+export const SITE_ORIGIN = "https://mapvald.app";
 
 /* The public source repository. Mapvald is open source (MIT), so the landing
  * page and the explainer link straight to it. */
@@ -117,6 +117,8 @@ export const softwareApplicationJsonLd = (): string =>
     publisher: {
       "@type": "Organization",
       name: "Knoph Labs AS",
-      url: SITE_ORIGIN,
+      /* The company's own site, not this product's — it is what lets a
+       * search engine tie Mapvald and MatePoints to the same publisher. */
+      url: "https://knophlabs.no",
     },
   });

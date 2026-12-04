@@ -37,7 +37,7 @@ let scriptInjected = false;
  * ordinary data-layer push and ignored. Getting this wrong is silent — gtag.js
  * still loads and the <script> tag still appears, but `config` never runs and
  * not one hit is ever sent. That shipped to production once already: the tag was
- * present on mapvald.com and /g/collect fired zero times.
+ * present on mapvald.com (now mapvald.app) and /g/collect fired zero times.
  *
  * Arrow functions have no `arguments`, which is why this is a function
  * expression. The call signature is declared on the const so callers stay typed. */

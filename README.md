@@ -11,7 +11,7 @@ geographic extent and overlays it on an interactive map with your live GPS posit
 - **Installable PWA**, in English and Norwegian (Bokmål).
 - **Free and open source** under the [MIT License](./LICENSE).
 
-Try it at **[mapvald.com](https://mapvald.com)**, or run your own copy.
+Try it at **[mapvald.app](https://mapvald.app)**, or run your own copy.
 
 ---
 
