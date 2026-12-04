@@ -134,7 +134,7 @@ const html = `<!doctype html>
         </div>
       </div>
 
-      <div class="url">mapvald.com</div>
+      <div class="url">mapvald.app</div>
     </div>
 
     <div class="right">

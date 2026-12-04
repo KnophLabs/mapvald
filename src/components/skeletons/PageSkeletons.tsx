@@ -173,6 +173,31 @@ export const LandingSkeleton = (): ReactElement => (
         ))}
       </div>
     </section>
+    {/* Mirrors CompanionSection: heading and intro, then one card with text
+        beside (desktop) or above (phone) a cropped phone screenshot. */}
+    <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6">
+      <Skeleton className="h-8 w-56" />
+      <Skeleton className="mt-3 h-4 w-full max-w-md" />
+      <div className="mt-6 grid max-w-4xl overflow-hidden rounded-2xl border border-border bg-card sm:mt-8 md:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="p-5 sm:p-7">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 rounded-xl" />
+            <Skeleton className="h-6 w-36" />
+          </div>
+          <Skeleton className="mt-4 h-4 w-full" />
+          <Skeleton className="mt-1.5 h-4 w-2/3" />
+          <div className="mt-5 space-y-2.5">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-4 w-56" />
+            ))}
+          </div>
+          <Skeleton className="mt-6 h-4 w-28" />
+        </div>
+        <div className="flex items-end justify-center border-t border-border bg-[var(--map-canvas)] px-6 pt-8 sm:pt-10 md:border-l md:border-t-0">
+          <Skeleton className="h-[300px] w-[220px] rounded-b-none rounded-t-[2rem] sm:h-[340px] sm:w-[240px]" />
+        </div>
+      </div>
+    </section>
   </div>
 );
 
