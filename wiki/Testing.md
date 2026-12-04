@@ -77,8 +77,8 @@ small fixture, and a dummy `VITE_GA_MEASUREMENT_ID`, so the consent banner
 exists to be tested.
 
 > The suite runs with `workers: 1` and `fullyParallel: false` against a single
-> dev server. Uploading and tiling the ~17 MB GeoPDF fixture is CPU-heavy, so
-> keep it serial unless you have measured that parallel runs stay stable.
+> dev server. Uploading and tiling a GeoPDF is CPU-heavy, so keep it serial
+> unless you have measured that parallel runs stay stable.
 
 Specs are numbered so the ordering is explicit:
 
@@ -91,9 +91,31 @@ tests/e2e/04-shell/       tray colophon, locale hydration, cookie consent,
                           header alignment
 ```
 
-Fixtures live in `tests/maps/` (a real GeoPDF, a plain PDF, a corrupt PDF and a
-GPX route) and are named in `tests/e2e/config.ts`. Page objects live in
-`tests/e2e/helpers/page-objects/`.
+Page objects live in `tests/e2e/helpers/page-objects/`.
+
+### Fixtures
+
+Fixtures live in `tests/maps/` and are named in `tests/e2e/config.ts`:
+
+- `synthetic-geopdf.pdf`: a small georeferenced GeoPDF covering 68.0–68.2 N,
+  13.85–14.15 E, so the specs' mocked GPS fix lands on it. It is **generated**
+  from `TEST_SHEET` in `tests/helpers/geopdf-fixture.ts`:
+
+  ```bash
+  npm run generate:fixture
+  ```
+
+- `plain.pdf` (no georeference, opens manual align) and `corrupt.pdf` (fails to
+  render).
+- A GPX route for the GPX upload spec.
+
+**Never commit a real map.** The repository is public and every file in its
+history stays downloadable, while a GeoPDF exported from a paid or licensed
+source usually may not be redistributed. `.gitignore` ignores every other
+`tests/maps/*.pdf`, so you can keep a real map there for local testing. When a
+test needs a new georeferencing shape, add a spec to
+`tests/helpers/geopdf-fixture.ts` and build it in memory, as
+`02-10-georef-crop.spec.ts` does. See `tests/maps/README.md` for licences.
 
 ### E2E traps
 

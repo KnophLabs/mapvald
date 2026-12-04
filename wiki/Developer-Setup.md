@@ -69,6 +69,7 @@ npm run test:e2e:ui              # Playwright UI mode
 
 npm run generate:sitemap         # regenerate public/sitemap.xml
 npm run generate:social          # regenerate the app shot + social card
+npm run generate:fixture         # regenerate tests/maps/synthetic-geopdf.pdf
 
 npm run deploy                   # build + wrangler deploy
 npm run cf-typegen               # regenerate Cloudflare types

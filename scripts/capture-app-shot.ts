@@ -5,7 +5,7 @@
  *   npm run generate:shot
  *
  * It drives the actual application rather than mocking a screen: it uploads the
- * committed Vestfjorden GeoPDF fixture through the normal upload flow, opens it
+ * committed synthetic GeoPDF fixture through the normal upload flow, opens it
  * in the viewer, and photographs the result. Slower than faking it, but the
  * image can never drift from what the app really looks like — and if the upload
  * flow breaks, this fails instead of quietly shipping a stale promo image.
@@ -23,14 +23,14 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
 const root = resolve(currentDir, "..");
 
 const BASE_URL = process.env.MAPVALD_URL ?? "http://localhost:7090";
-const FIXTURE = resolve(root, "tests/maps/2026-01-09_(U)_GeoPDF_Vestfjorden_Water_Map.pdf");
+const FIXTURE = resolve(root, "tests/maps/synthetic-geopdf.pdf");
 const OUTPUT = resolve(root, "public/social/app-map.png");
 
 /* The map's display name is the uploaded file name minus the extension, and the
- * fixture is called 2026-01-09_(U)_GeoPDF_Vestfjorden_Water_Map — accurate for a
- * test, ugly in a promo shot. Upload a copy under a human name instead of
+ * fixture is called synthetic-geopdf — accurate for a test, ugly in a promo
+ * shot. Upload a copy under a human name instead of
  * renaming afterwards, so the capture exercises the ordinary upload path. */
-const DISPLAY_NAME = "Vestfjorden Water Map";
+const DISPLAY_NAME = "Lofoten Test Sheet";
 
 /* Portrait phone, 2x — the card renders it inside a phone frame, so a tall shot
  * at retina density keeps the map legible after downscaling. */
@@ -60,7 +60,7 @@ const uploadFixture = async (page: Page): Promise<void> => {
   await page.locator("#UploadMapDialog").waitFor({ state: "visible" });
   await page.locator("#UploadMapFileInput").setInputFiles(prettyNamedCopy());
 
-  /* Parsing a ~17 MB GeoPDF is slow, and a map without a georeference stops on
+  /* Parsing a large GeoPDF is slow, and a map without a georeference stops on
    * the manual-align step — accept it so the capture still produces something. */
   const align = page.locator("#ManualAlignDialog");
   await expect(async () => {
