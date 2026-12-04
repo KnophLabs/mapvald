@@ -86,18 +86,16 @@ export const MOSBUKTA = {
   ],
 } satisfies GeoPdfSpec;
 
-/* The georeferencing of the real "Vestfjorden" sheet (tests/maps/). Its BBox
- * equals its page, so the map frame IS the page — this is the shape that always
- * rendered correctly, and must keep doing so. */
-export const VESTFJORDEN = {
+/* The committed e2e fixture, tests/maps/synthetic-geopdf.pdf (written by
+ * scripts/generate-geopdf-fixture.ts). Its BBox equals its page, so the map frame
+ * IS the page — the shape that always rendered correctly, and must keep doing so.
+ * It covers 68.0-68.2 N, 13.85-14.15 E so the specs' mocked GPS fix (68.1, 14.0)
+ * lands on the sheet. Generated rather than exported from a real map, because a
+ * real sheet's licence usually forbids publishing it in a public repository. */
+export const TEST_SHEET = {
   pageWidth: 1701,
   pageHeight: 2268,
   bbox: [0, 0, 1701, 2268] as [number, number, number, number],
-  gpts: [
-    58.80235336630372, 8.675738374059133, 58.80235336630372, 8.75658674962989, 58.746470017124686,
-    8.675738374059133, 58.746470017124686, 8.75658674962989,
-  ],
-  lpts: [
-    0, 0.9998750156230471, 0.9998750156230471, 0.9998750156230471, 0, 0, 0.9998750156230471, 0,
-  ],
+  gpts: [68.2, 13.85, 68.2, 14.15, 68.0, 13.85, 68.0, 14.15],
+  lpts: [0, 1, 1, 1, 0, 0, 1, 0],
 } satisfies GeoPdfSpec;
