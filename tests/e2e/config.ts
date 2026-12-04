@@ -14,13 +14,15 @@ export const BASE_URL = `http://localhost:${APP_PORT}`;
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 
-/* A real georeferenced GeoPDF (OGC GeoPDF, ~17 MB) committed under tests/maps/ —
- * the fixture for the upload and map specs. */
+/* A small synthetic georeferenced GeoPDF (OGC GeoPDF structure, a few KB),
+ * written by scripts/generate-geopdf-fixture.ts and committed under tests/maps/ —
+ * the fixture for the upload and map specs. It covers the mocked GPS fix the GPS
+ * and recording specs use (68.1 N, 14.0 E). */
 export const GEOPDF_FIXTURE = {
-  path: path.join(currentDir, "..", "maps", "2026-01-09_(U)_GeoPDF_Vestfjorden_Water_Map.pdf"),
+  path: path.join(currentDir, "..", "maps", "synthetic-geopdf.pdf"),
   /* The map name is the file name with the .pdf extension stripped; this
    * substring uniquely identifies the resulting card. */
-  nameSubstring: "Vestfjorden",
+  nameSubstring: "synthetic-geopdf",
 };
 
 /* A second, non-georeferenced PDF (opens the manual-align dialog on upload). */
