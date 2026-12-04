@@ -1,6 +1,6 @@
 {
   "name": "mapvald",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "description": "Georeferenced PDF maps on a live GPS map — local-first, offline, open source.",
   "license": "MIT",
   "repository": {
@@ -22,6 +22,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "validate:translations": "node scripts/validate-translations.cjs",
     "generate:shot": "tsx scripts/capture-app-shot.ts",
+    "generate:fixture": "tsx scripts/generate-geopdf-fixture.ts",
     "generate:og": "tsx scripts/generate-og-image.ts",
     "generate:sitemap": "tsx scripts/generate-sitemap.ts",
     "generate:social": "npm run generate:shot && npm run generate:og",
